@@ -1,0 +1,52 @@
+# --- cpp backend library ---
+add_library(cpu_kernels STATIC
+    cpu/cpu_kernels.cpp
+)
+target_compile_features(cpu_kernels PUBLIC cxx_std_20)
+target_include_directories(cpu_kernels PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+
+add_library(cpu_backend STATIC
+    cpu/cpu_backend.cpp
+)
+target_compile_features(cpu_backend PUBLIC cxx_std_20)
+target_include_directories(cpu_backend PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(cpu_backend PRIVATE cpu_kernels)
+
+
+# --- metal backend library ---
+FetchContent_Declare(
+    metal_cpp
+    GIT_REPOSITORY https://github.com/apple/metal-cpp.git
+    GIT_TAG release/metal-cpp_macOS27_iOS27
+)
+FetchContent_MakeAvailable(metal_cpp)
+
+# --- Metal C++ Runtime Library ---
+add_library(metal_cpp_runtime STATIC
+    metal/metal_cpp.cpp
+)
+target_include_directories(metal_cpp_runtime SYSTEM PUBLIC
+    "${metal_cpp_SOURCE_DIR}"
+)
+
+target_compile_features(metal_cpp_runtime PUBLIC cxx_std_20)
+target_link_libraries(metal_cpp_runtime PUBLIC
+    "-framework Foundation"
+    "-framework Metal"
+)
+
+
+add_library(metal_backend STATIC
+    metal/metal_backend.cpp
+)
+target_compile_features(metal_backend PUBLIC cxx_std_20)
+target_include_directories(metal_backend PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(metal_backend PUBLIC
+    metal_cpp_runtime
+)

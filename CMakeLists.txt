@@ -7,29 +7,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # --- External Dependencies ---
 include(FetchContent)
-FetchContent_Declare(
-    metal_cpp
-    GIT_REPOSITORY https://github.com/apple/metal-cpp.git
-    GIT_TAG release/metal-cpp_macOS27_iOS27
-)
-FetchContent_MakeAvailable(metal_cpp)
 
-# --- Metal C++ Runtime Library ---
-add_library(metal_cpp_runtime STATIC
-    backends/metal/metal_cpp.cpp
-)
-target_include_directories(metal_cpp_runtime SYSTEM PUBLIC
-    "${metal_cpp_SOURCE_DIR}"
-)
-target_compile_features(metal_cpp_runtime PUBLIC cxx_std_20)
-target_link_libraries(metal_cpp_runtime PUBLIC
-    "-framework Foundation"
-    "-framework Metal"
-)
 
 # --- Add Subdirectories ---
 add_subdirectory(backends/metal/kernels)
-
+add_subdirectory(backends/)
 
 # --- Hello World Executable ---
 add_executable(hello_world src/hello_world.cpp)
@@ -48,7 +30,16 @@ target_compile_definitions(hello_metal PRIVATE
 
 
 # --- add unit tests ---
+# use google test framework
 include(CTest)
 if(BUILD_TESTING)
+    # import gtest
+    FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.17.0
+    )
+    FetchContent_MakeAvailable(googletest)
+
     add_subdirectory(tests)
 endif()

@@ -1,0 +1,117 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+namespace compute {
+
+enum class DType {
+    Float32,
+    Int32,
+    Uint8,
+};
+
+inline std::size_t dtype_bytes(DType dtype) {
+    switch (dtype) {
+    case DType::Float32:
+        return 4;
+    case DType::Int32:
+        return 4;
+    case DType::Uint8:
+        return 1;
+    }
+    throw std::invalid_argument("Unknown DType");
+};
+
+inline std::string_view dtype_name(DType dtype) {
+    switch (dtype) {
+    case DType::Float32:
+        return "float32";
+    case DType::Int32:
+        return "int32";
+    case DType::Uint8:
+        return "uint8";
+    }
+    throw std::invalid_argument("Unknown DType");
+};
+
+template <DType T> struct DTypeMap;
+
+template <> struct DTypeMap<DType::Float32> {
+    using type = float;
+};
+
+template <> struct DTypeMap<DType::Int32> {
+    using type = int32_t;
+};
+
+template <> struct DTypeMap<DType::Uint8> {
+    using type = uint8_t;
+};
+
+// type = customized type name
+// template<> struct DTypeCPUMap<DType::BFloat16>{
+// using type = BFloat16
+// }
+
+template <DType T> using dtype_t = typename DTypeMap<T>::type;
+
+template <DType T> std::span<dtype_t<T>> as_span(std::span<std::byte> bytes) {
+    // copy the span, return the dtype span
+    if (bytes.size_bytes() % dtype_bytes(T) != 0) {
+        throw std::invalid_argument("Invalid buffer size");
+    }
+    // alignment check
+    auto address = reinterpret_cast<std::uintptr_t>(bytes.data());
+    if (address % alignof(dtype_t<T>) != 0) {
+        throw std::invalid_argument("Misaligned buffer");
+    }
+
+    dtype_t<T> *ptr = reinterpret_cast<dtype_t<T> *>(bytes.data());
+
+    return {ptr, bytes.size_bytes() / dtype_bytes(T)};
+}
+
+template <DType T>
+std::span<const dtype_t<T>> as_span(std::span<const std::byte> bytes) {
+    if (bytes.size_bytes() % dtype_bytes(T) != 0) {
+        throw std::invalid_argument("Invalid buffer size");
+    }
+    // alignment check
+    auto address = reinterpret_cast<std::uintptr_t>(bytes.data());
+    if (address % alignof(dtype_t<T>) != 0) {
+        throw std::invalid_argument("Misaligned buffer");
+    }
+
+    const dtype_t<T> *ptr = reinterpret_cast<const dtype_t<T> *>(bytes.data());
+    return {ptr, bytes.size_bytes() / dtype_bytes(T)};
+}
+
+template <typename F, typename... Args>
+void dispatch_dtype(DType dtype, F &&fn, Args &&...args) {
+    // std::forward<F>(fn).template operator()<dtype_t<dtype>>();
+    // can't compile since dtype_t<T> can't take T as run time variable
+    switch (dtype) {
+    case DType::Float32:
+        std::forward<F>(fn).template operator()<DType::Float32>(
+            std::forward<Args>(args)...);
+        return;
+
+    case DType::Int32:
+        std::forward<F>(fn).template operator()<DType::Int32>(
+            std::forward<Args>(args)...);
+        return;
+
+    case DType::Uint8:
+        std::forward<F>(fn).template operator()<DType::Uint8>(
+            std::forward<Args>(args)...);
+        return;
+    }
+
+    throw std::invalid_argument("Unsupported DType");
+}
+
+} // namespace compute

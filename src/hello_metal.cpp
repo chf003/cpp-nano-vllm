@@ -18,6 +18,7 @@ int main(){
     std::cout<<"Metal device: "
         <<device->name()->utf8String() << '\n';
 
+    // init buffer, host data to kernel
     constexpr size_t N = 1024;
     auto aBuffer = NS::TransferPtr(device->newBuffer(N*sizeof(float),MTL::ResourceStorageModeShared));
     float* data = static_cast<float*>(aBuffer->contents());
