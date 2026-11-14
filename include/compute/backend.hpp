@@ -2,6 +2,7 @@
 
 #include "compute/dtype.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <span>
@@ -51,6 +52,9 @@ class Session {
     virtual void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
         throw std::logic_error("addition is not supported");
     };
+    virtual void synchronize() {
+        throw std::logic_error("Synchronize is not implemented");
+    }
 };
 
 class Backend {

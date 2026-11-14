@@ -3,6 +3,7 @@
 #include <Metal/MTLResource.hpp>
 #include <Metal/Metal.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 
 int main() {
@@ -17,7 +18,7 @@ int main() {
     std::cout << "Metal device: " << device->name()->utf8String() << '\n';
 
     // init buffer, host data to kernel
-    constexpr size_t N = 1024;
+    constexpr uint32_t N = 1024;
     auto aBuffer = NS::TransferPtr(
         device->newBuffer(N * sizeof(float), MTL::ResourceStorageModeShared));
     float *data = static_cast<float *>(aBuffer->contents());
@@ -70,6 +71,7 @@ int main() {
     encoder->setBuffer(aBuffer.get(), 0, 0);
     encoder->setBuffer(bBuffer.get(), 0, 1);
     encoder->setBuffer(outputBuffer.get(), 0, 2);
+    encoder->setBytes(&N, sizeof(uint32_t), 3);
 
     auto threads =
         std::min<NS::UInteger>(256, pipeline->maxTotalThreadsPerThreadgroup());

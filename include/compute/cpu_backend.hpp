@@ -11,6 +11,16 @@
 
 namespace compute {
 
+class CPUBackend : public Backend {
+  public:
+    CPUBackend();
+
+    BackendKind kind() const noexcept override { return BackendKind::CPU; };
+
+    std::unique_ptr<Buffer> allocate(DType dtype, size_t size) override;
+    std::unique_ptr<Session> create_session() override;
+};
+
 class CPUBuffer : public Buffer {
   public:
     CPUBuffer(DType dtype, size_t size);
@@ -49,16 +59,6 @@ class CPUSession : public Session {
     CPUSession();
 
     void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) override;
-};
-
-class CPUBackend : public Backend {
-  public:
-    CPUBackend();
-
-    BackendKind kind() const noexcept override { return BackendKind::CPU; };
-
-    std::unique_ptr<Buffer> allocate(DType dtype, size_t size) override;
-    std::unique_ptr<Session> create_session() override;
 };
 
 } // namespace compute

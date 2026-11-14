@@ -41,6 +41,7 @@ target_link_libraries(metal_cpp_runtime PUBLIC
 
 add_library(metal_backend STATIC
     metal/metal_backend.cpp
+    metal/metal_kernels.cpp
 )
 target_compile_features(metal_backend PUBLIC cxx_std_20)
 target_include_directories(metal_backend PUBLIC

@@ -61,7 +61,7 @@ void CPUSession::add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
         throw std::invalid_argument("Mismatched DType");
     }
 
-    if (a.size() != b.size()) {
+    if (a.size() != b.size() || a.size() != out.size() || a.size() != N) {
         throw std::invalid_argument("Mismatched length");
     }
 

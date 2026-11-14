@@ -29,11 +29,11 @@ inline std::size_t dtype_bytes(DType dtype) {
 inline std::string_view dtype_name(DType dtype) {
     switch (dtype) {
     case DType::Float32:
-        return "float32";
+        return "f32";
     case DType::Int32:
-        return "int32";
+        return "i32";
     case DType::Uint8:
-        return "uint8";
+        return "u8";
     }
     throw std::invalid_argument("Unknown DType");
 };

@@ -1,13 +1,16 @@
 #include "compute/metal_backend.hpp"
 #include "compute/backend.hpp"
 #include "compute/dtype.hpp"
+#include "compute/metal_kernels.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Foundation/NSString.hpp>
 #include <Metal/MTLComputePipeline.hpp>
 #include <Metal/MTLDevice.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -66,6 +69,67 @@ MetalBuffer &MetalBuffer::as_metalbuffer(Buffer &buffer) {
     return *ptr;
 }
 
+/** MetalSession Implementation */
+MetalSession::MetalSession(MetalBackend &backend)
+    : _queue(NS::TransferPtr(backend.device().newCommandQueue())),
+      _backend(backend) {}
+
+void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
+                       size_t N) {
+    // confirm length match
+    // check dtype match
+    if (a.dtype() != b.dtype()) {
+        throw std::invalid_argument("Mismatched DType");
+    }
+
+    if (a.size() != b.size() || a.size() != out.size() || a.size() != N) {
+        throw std::invalid_argument("Mismatched length");
+    }
+
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    MTL::CommandBuffer *cmd = this->_queue->commandBuffer();
+    MTL::ComputeCommandEncoder *encoder = cmd->computeCommandEncoder();
+
+    auto &pipeline =
+        this->_backend.get_pipeline(metal_kernel_router(a.dtype(), "add_vec"));
+    encoder->setComputePipelineState(&pipeline);
+
+    encoder->setBuffer(&MetalBuffer::as_metalbuffer(a).data(), 0, 0);
+    encoder->setBuffer(&MetalBuffer::as_metalbuffer(b).data(), 0, 1);
+    encoder->setBuffer(&MetalBuffer::as_metalbuffer(out).data(), 0, 2);
+
+    const auto length = N;
+    if (length > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::overflow_error("array size out of limit");
+    }
+    const auto length_u32 = static_cast<std::uint32_t>(length);
+    encoder->setBytes(&length_u32, sizeof(uint32_t), 3);
+
+    // 256 threads per block by default
+    const auto threadsPerBlock =
+        std::min<NS::UInteger>(256, pipeline.maxTotalThreadsPerThreadgroup());
+    // block number
+    const auto blockDim = (length_u32 + threadsPerBlock - 1) / threadsPerBlock;
+
+    encoder->dispatchThreadgroups(MTL::Size(blockDim, 1, 1),
+                                  MTL::Size(threadsPerBlock, 1, 1));
+    encoder->endEncoding();
+    // Keep the command buffer alive after the pool exits
+    _last_cmd = NS::RetainPtr(cmd);
+
+    cmd->commit();
+}
+
+void MetalSession::synchronize() {
+    if (!this->_last_cmd) {
+        return;
+    }
+    this->_last_cmd->waitUntilCompleted();
+    if (this->_last_cmd->status() != MTL::CommandBufferStatusCompleted)
+        throw std::runtime_error("Metal execution failed");
+    _last_cmd.reset();
+}
+
 /** MetalBackend Implementation */
 MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
     // TODO: pass in device configs
@@ -79,8 +143,6 @@ MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
         throw std::runtime_error("No available metal device");
     }
 
-    // init queue
-    this->_queue = NS::TransferPtr(this->_device->newCommandQueue());
     NS::Error *error = nullptr;
 
     // init library
@@ -100,15 +162,14 @@ MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
  * If already in pipeline map, get and return
  * If not, load kernel function, get pipeline, save to map, return
  */
-MTL::ComputePipelineState *
-MetalBackend::get_pipeline(const std::string_view kernel_name) {
-    std::string key{kernel_name};
+MTL::ComputePipelineState &MetalBackend::get_pipeline(const std::string key) {
+    // std::string key{kernel_name};
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
 
     auto it = this->_pipeline_map.find(key);
     if (it != this->_pipeline_map.end()) {
         // already in map, return directly
-        return it->second.get();
+        return *it->second.get();
     }
 
     NS::Error *error = nullptr;
@@ -131,12 +192,14 @@ MetalBackend::get_pipeline(const std::string_view kernel_name) {
     auto [index, inserted] =
         this->_pipeline_map.emplace(std::move(key), std::move(pipeline));
 
-    return index->second.get();
+    return *index->second.get();
 }
 
 std::unique_ptr<Buffer> MetalBackend::allocate(DType dtype, size_t size) {
     return std::make_unique<MetalBuffer>(dtype, size, *this->_device.get());
 }
-std::unique_ptr<Session> MetalBackend::create_session() { return nullptr; }
+std::unique_ptr<Session> MetalBackend::create_session() {
+    return std::make_unique<MetalSession>(*this);
+}
 
 } // namespace compute

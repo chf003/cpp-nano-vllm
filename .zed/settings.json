@@ -14,6 +14,19 @@
         "show_type_hints": true,
         "show_parameter_hints": true
       }
+    },
+    "Metal": {
+      "format_on_save": "on",
+      "tab_size": 4,
+      "formatter": {
+        "external": {
+          "command": "/Library/Developer/CommandLineTools/usr/bin/clang-format",
+          "arguments": [
+            "--style=file",
+            "--assume-filename={buffer_path}"
+          ]
+        }
+      }
     }
   }
 }
