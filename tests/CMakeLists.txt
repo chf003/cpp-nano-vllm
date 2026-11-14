@@ -13,6 +13,9 @@ target_include_directories(test_backend PRIVATE
 # link library
 target_link_libraries(test_backend PRIVATE
     GTest::gtest_main cpu_backend metal_backend)
+target_compile_definitions(test_backend PRIVATE
+        METALLIB_PATH="${METALLIB_PATH}"
+    )
 
 include(GoogleTest)
 gtest_discover_tests(test_backend)

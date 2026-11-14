@@ -13,7 +13,7 @@
 #include <stdexcept>
 
 namespace compute {
-
+/** MetalBuffer Implementation */
 MetalBuffer::MetalBuffer(DType dtype, size_t size, MTL::Device &device)
     : Buffer(dtype, size) {
 
@@ -51,6 +51,22 @@ void MetalBuffer::download(std::span<std::byte> dst) const {
     std::memcpy(dst.data(), this->_buffer->contents(), this->size_bytes());
 }
 
+const MetalBuffer &MetalBuffer::as_metalbuffer(const Buffer &buffer) {
+    const auto *ptr = dynamic_cast<const MetalBuffer *>(&buffer);
+    if (!ptr) {
+        throw std::invalid_argument("Expected Metal Buffer");
+    }
+    return *ptr;
+}
+MetalBuffer &MetalBuffer::as_metalbuffer(Buffer &buffer) {
+    auto *ptr = dynamic_cast<MetalBuffer *>(&buffer);
+    if (!ptr) {
+        throw std::invalid_argument("Expected CPU Buffer");
+    }
+    return *ptr;
+}
+
+/** MetalBackend Implementation */
 MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
     // TODO: pass in device configs
     // TODO: add logging info, e.g. initialized device
@@ -121,5 +137,6 @@ MetalBackend::get_pipeline(const std::string_view kernel_name) {
 std::unique_ptr<Buffer> MetalBackend::allocate(DType dtype, size_t size) {
     return std::make_unique<MetalBuffer>(dtype, size, *this->_device.get());
 }
+std::unique_ptr<Session> MetalBackend::create_session() { return nullptr; }
 
 } // namespace compute
