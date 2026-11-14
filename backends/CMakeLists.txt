@@ -17,7 +17,7 @@ target_include_directories(cpu_backend PUBLIC
 target_link_libraries(cpu_backend PRIVATE cpu_kernels)
 
 
-# --- metal backend library ---
+# --- Metal C++ Runtime Library ---
 FetchContent_Declare(
     metal_cpp
     GIT_REPOSITORY https://github.com/apple/metal-cpp.git
@@ -25,7 +25,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(metal_cpp)
 
-# --- Metal C++ Runtime Library ---
 add_library(metal_cpp_runtime STATIC
     metal/metal_cpp.cpp
 )
@@ -49,4 +48,7 @@ target_include_directories(metal_backend PUBLIC
 )
 target_link_libraries(metal_backend PUBLIC
     metal_cpp_runtime
+)
+target_compile_definitions(metal_backend PRIVATE
+    METALLIB_PATH="${METALLIB_PATH}"
 )

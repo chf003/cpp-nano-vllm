@@ -57,7 +57,7 @@ class Backend {
   public:
     virtual ~Backend() = default;
     virtual BackendKind kind() const noexcept = 0;
-    virtual std::unique_ptr<Buffer> allocate(DType dtype, size_t bytes) = 0;
+    virtual std::unique_ptr<Buffer> allocate(DType dtype, size_t size) = 0;
     virtual std::unique_ptr<Session> create_session() = 0;
 };
 

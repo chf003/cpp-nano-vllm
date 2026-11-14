@@ -78,8 +78,8 @@ void CPUSession::add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
 
 // Backend
 CPUBackend::CPUBackend() {}
-std::unique_ptr<Buffer> CPUBackend::allocate(DType dtype, size_t bytes) {
-    return std::make_unique<CPUBuffer>(dtype, bytes);
+std::unique_ptr<Buffer> CPUBackend::allocate(DType dtype, size_t size) {
+    return std::make_unique<CPUBuffer>(dtype, size);
 }
 std::unique_ptr<Session> CPUBackend::create_session() {
     return std::make_unique<CPUSession>();

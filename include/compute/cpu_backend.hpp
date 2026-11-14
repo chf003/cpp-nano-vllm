@@ -57,7 +57,7 @@ class CPUBackend : public Backend {
 
     BackendKind kind() const noexcept override { return BackendKind::CPU; };
 
-    std::unique_ptr<Buffer> allocate(DType dtype, size_t bytes) override;
+    std::unique_ptr<Buffer> allocate(DType dtype, size_t size) override;
     std::unique_ptr<Session> create_session() override;
 };
 

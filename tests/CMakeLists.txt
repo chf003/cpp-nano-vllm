@@ -5,13 +5,14 @@ target_include_directories(test_add PRIVATE
 )
 
 add_executable(test_backend backends/test_cpu_backend.cpp
-    backends/test_dtype.cpp)
+    backends/test_dtype.cpp backends/test_metal.cpp)
 
 target_include_directories(test_backend PRIVATE
     "${PROJECT_SOURCE_DIR}/include"
 )
 # link library
-target_link_libraries(test_backend PRIVATE cpu_backend GTest::gtest_main)
+target_link_libraries(test_backend PRIVATE
+    GTest::gtest_main cpu_backend metal_backend)
 
 include(GoogleTest)
 gtest_discover_tests(test_backend)
