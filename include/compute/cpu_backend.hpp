@@ -2,14 +2,22 @@
 
 #include "compute/backend.hpp"
 #include "compute/dtype.hpp"
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 
 namespace compute {
+
+struct CPUKernelTiming {
+    std::string name;
+    std::chrono::steady_clock::time_point start;
+    std::chrono::steady_clock::time_point end;
+};
 
 class CPUBackend : public Backend {
   public:
@@ -59,6 +67,10 @@ class CPUSession : public Session {
     CPUSession();
 
     void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) override;
+    std::vector<KernelTiming> collect_kernel_timing() override;
+
+  private:
+    std::vector<CPUKernelTiming> _kernel_timing;
 };
 
 } // namespace compute

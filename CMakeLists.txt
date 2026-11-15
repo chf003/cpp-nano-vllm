@@ -12,19 +12,15 @@ include(FetchContent)
 # --- Add Subdirectories ---
 add_subdirectory(backends/metal/kernels)
 add_subdirectory(backends/)
+add_subdirectory(examples/)
 
-# --- Hello World Executable ---
-add_executable(hello_world src/hello_world.cpp)
-target_compile_features(hello_world PRIVATE cxx_std_20)
-target_link_libraries(hello_world PRIVATE metal_cpp_runtime)
-
-# --- Hello Metal Executable ---
-add_executable(hello_metal src/hello_metal.cpp)
-target_compile_features(hello_metal PRIVATE cxx_std_20)
-target_link_libraries(hello_metal PRIVATE metal_cpp_runtime)
-# link the metallib path to the hello_world target
-add_dependencies(hello_metal metal_kernels)
-target_compile_definitions(hello_metal PRIVATE
+add_executable(benchmark src/benchmark.cpp)
+target_compile_features(benchmark PRIVATE cxx_std_20)
+target_include_directories(benchmark PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(benchmark PRIVATE cpu_backend metal_backend)
+target_compile_definitions(benchmark PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
 

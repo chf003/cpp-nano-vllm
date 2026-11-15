@@ -11,8 +11,14 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace compute {
+
+struct PendingMetalKernel {
+    std::string name;
+    NS::SharedPtr<MTL::CommandBuffer> cmd;
+};
 
 class MetalBackend : public Backend {
   public:
@@ -56,11 +62,14 @@ class MetalSession : public Session {
     MetalSession(MetalBackend &backend);
     void synchronize() override;
     void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) override;
+    void track_command(std::string name, MTL::CommandBuffer *cmd);
+    std::vector<KernelTiming> collect_kernel_timing() override;
 
   private:
     MetalBackend &_backend;
     NS::SharedPtr<MTL::CommandQueue> _queue;
     NS::SharedPtr<MTL::CommandBuffer> _last_cmd;
+    std::vector<PendingMetalKernel> _pending_kernels;
 };
 
 } // namespace compute

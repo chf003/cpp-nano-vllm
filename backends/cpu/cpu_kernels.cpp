@@ -1,6 +1,7 @@
 #include "compute/cpu_kernels.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
+#include <chrono>
 #include <cstddef>
 #include <span>
 
@@ -15,6 +16,8 @@ void CPUSession::add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
         throw std::invalid_argument("Mismatched length");
     }
 
+    auto start = std::chrono::steady_clock::now();
+
     // get dtype
     dispatch_dtype(a.dtype(), [&]<DType DT>() {
         using T = dtype_t<DT>;
@@ -24,6 +27,10 @@ void CPUSession::add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
 
         compute::add<T>(a_span, b_span, out_span, N);
     });
+
+    auto end = std::chrono::steady_clock::now();
+    this->_kernel_timing.push_back(CPUKernelTiming{
+        "add_vec_" + std::string{dtype_name(a.dtype())}, start, end});
 }
 
 } // namespace compute

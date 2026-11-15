@@ -2,6 +2,7 @@
 #include "compute/metal_backend.hpp"
 
 namespace compute {
+
 void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
                        size_t N) {
     // confirm length match
@@ -18,8 +19,8 @@ void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
     MTL::CommandBuffer *cmd = this->_queue->commandBuffer();
     MTL::ComputeCommandEncoder *encoder = cmd->computeCommandEncoder();
 
-    auto &pipeline =
-        this->_backend.get_pipeline(metal_kernel_router(a.dtype(), "add_vec"));
+    std::string kernel_name = metal_kernel_router(a.dtype(), "add_vec");
+    auto &pipeline = this->_backend.get_pipeline(kernel_name);
     encoder->setComputePipelineState(&pipeline);
 
     encoder->setBuffer(&MetalBuffer::as_metalbuffer(a).data(), 0, 0);
@@ -43,8 +44,8 @@ void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
                                   MTL::Size(threadsPerBlock, 1, 1));
     encoder->endEncoding();
     // Keep the command buffer alive after the pool exits
-    _last_cmd = NS::RetainPtr(cmd);
-
     cmd->commit();
+    this->track_command(kernel_name, cmd);
 }
+
 } // namespace compute

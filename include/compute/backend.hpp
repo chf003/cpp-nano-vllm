@@ -7,8 +7,14 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 namespace compute {
+
+struct KernelTiming {
+    std::string name;
+    double milliseconds;
+};
 
 enum class BackendKind {
     Metal,
@@ -55,6 +61,9 @@ class Session {
     virtual void synchronize() {
         throw std::logic_error("Synchronize is not implemented");
     }
+    virtual std::vector<KernelTiming> collect_kernel_timing() {
+        throw std::logic_error("collect timing not implemented");
+    };
 };
 
 class Backend {

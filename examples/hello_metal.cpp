@@ -54,7 +54,7 @@ int main() {
         throw std::runtime_error("Library load failed");
 
     auto function = NS::TransferPtr(library->newFunction(
-        NS::String::string("add_vec_kernel", NS::UTF8StringEncoding)));
+        NS::String::string("add_vec_f32", NS::UTF8StringEncoding)));
     if (!function)
         throw std::runtime_error("Kernel not found");
 

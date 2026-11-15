@@ -4,6 +4,7 @@
 #include "compute/metal_kernels.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Foundation/NSString.hpp>
+#include <Metal/MTLCommandBuffer.hpp>
 #include <Metal/MTLComputePipeline.hpp>
 #include <Metal/MTLDevice.hpp>
 #include <cstddef>
@@ -14,6 +15,9 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace compute {
 /** MetalBuffer Implementation */
@@ -82,6 +86,31 @@ void MetalSession::synchronize() {
     if (this->_last_cmd->status() != MTL::CommandBufferStatusCompleted)
         throw std::runtime_error("Metal execution failed");
     _last_cmd.reset();
+}
+
+void MetalSession::track_command(std::string name, MTL::CommandBuffer *cmd) {
+    auto retained_cmd = NS::RetainPtr(cmd);
+    _last_cmd = retained_cmd;
+
+    // add to pending list
+    this->_pending_kernels.push_back(
+        PendingMetalKernel{std::move(name), std::move(retained_cmd)});
+}
+
+std::vector<KernelTiming> MetalSession::collect_kernel_timing() {
+    // suppose session.synchronize called explicitly
+    std::vector<KernelTiming> kernel_timings;
+    kernel_timings.reserve(this->_pending_kernels.size());
+
+    for (const auto &record : this->_pending_kernels) {
+        if (record.cmd->status() != MTL::CommandBufferStatusCompleted) {
+            throw std::runtime_error("Metal execution not completed");
+        }
+        double elapsed_time =
+            (record.cmd->GPUEndTime() - record.cmd->GPUStartTime()) * 1000.0;
+        kernel_timings.push_back(KernelTiming{record.name, elapsed_time});
+    }
+    return kernel_timings;
 }
 
 /** MetalBackend Implementation */

@@ -1,0 +1,14 @@
+# --- Hello World Executable ---
+add_executable(hello_world hello_world.cpp)
+target_compile_features(hello_world PRIVATE cxx_std_20)
+target_link_libraries(hello_world PRIVATE metal_cpp_runtime)
+
+# --- Hello Metal Executable ---
+add_executable(hello_metal hello_metal.cpp)
+target_compile_features(hello_metal PRIVATE cxx_std_20)
+target_link_libraries(hello_metal PRIVATE metal_cpp_runtime)
+# link the metallib path to the hello_world target
+add_dependencies(hello_metal metal_kernels)
+target_compile_definitions(hello_metal PRIVATE
+    METALLIB_PATH="${METALLIB_PATH}"
+)

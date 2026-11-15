@@ -2,11 +2,13 @@
 #include "compute/backend.hpp"
 #include "compute/cpu_kernels.hpp"
 #include "compute/dtype.hpp"
+#include <chrono>
 #include <cstddef>
 #include <cstring>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 namespace compute {
 
@@ -55,6 +57,18 @@ CPUBuffer &CPUBuffer::as_cpubuffer(Buffer &buffer) {
 
 // Session
 CPUSession::CPUSession() {}
+std::vector<KernelTiming> CPUSession::collect_kernel_timing() {
+    std::vector<KernelTiming> kernel_timings;
+    kernel_timings.reserve(this->_kernel_timing.size());
+
+    for (const auto &kernel_timing : this->_kernel_timing) {
+        double duration = std::chrono::duration<double, std::milli>(
+                              kernel_timing.end - kernel_timing.start)
+                              .count();
+        kernel_timings.push_back(KernelTiming{kernel_timing.name, duration});
+    }
+    return kernel_timings;
+}
 
 // Backend
 CPUBackend::CPUBackend() {}
