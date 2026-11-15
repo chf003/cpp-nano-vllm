@@ -19,7 +19,7 @@ void print_formatted_timings(std::vector<compute::KernelTiming> &timings,
 }
 
 // measure addition benchmark
-void add_benchmark(const std::size_t N = 10240) {
+void add_benchmark(const std::size_t N = 102400) {
 
     std::vector<float> avec_f32(N, 1.0f);
     std::vector<float> bvec_f32(N, 2.0f);
@@ -34,6 +34,8 @@ void add_benchmark(const std::size_t N = 10240) {
     auto cpu_session = cpu_backend.create_session();
     cpu_session->add(*a_buffer_cpu.get(), *b_buffer_cpu.get(),
                      *out_buffer_cpu.get(), N);
+    auto cpu_timings = cpu_session->collect_kernel_timing();
+    print_formatted_timings(cpu_timings, "CPU Add Vec F32");
 
     auto metal_backend =
         compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
