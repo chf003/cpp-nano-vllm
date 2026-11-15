@@ -40,21 +40,6 @@ const std::byte *CPUBuffer::data() const noexcept {
     return this->_buffer.get();
 }
 
-const CPUBuffer &CPUBuffer::as_cpubuffer(const Buffer &buffer) {
-    const auto *ptr = dynamic_cast<const CPUBuffer *>(&buffer);
-    if (!ptr) {
-        throw std::invalid_argument("Expected CPU Buffer");
-    }
-    return *ptr;
-}
-CPUBuffer &CPUBuffer::as_cpubuffer(Buffer &buffer) {
-    auto *ptr = dynamic_cast<CPUBuffer *>(&buffer);
-    if (!ptr) {
-        throw std::invalid_argument("Expected CPU Buffer");
-    }
-    return *ptr;
-}
-
 // Session
 CPUSession::CPUSession() {}
 std::vector<KernelTiming> CPUSession::collect_kernel_timing() {

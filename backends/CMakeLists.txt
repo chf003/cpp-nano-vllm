@@ -45,3 +45,14 @@ target_link_libraries(metal_backend PUBLIC
 target_compile_definitions(metal_backend PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
+
+add_library(backend STATIC
+    backend.cpp
+)
+target_compile_features(backend PUBLIC cxx_std_20)
+target_include_directories(backend PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(backend PUBLIC
+    cpu_backend metal_backend
+)

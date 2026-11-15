@@ -1,4 +1,5 @@
 #include "compute/cpu_kernels.hpp"
+#include "compute/backend.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include <chrono>
@@ -21,9 +22,9 @@ void CPUSession::add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
     // get dtype
     dispatch_dtype(a.dtype(), [&]<DType DT>() {
         using T = dtype_t<DT>;
-        auto a_span = CPUBuffer::as_cpubuffer(a).as_span<DT>();
-        auto b_span = CPUBuffer::as_cpubuffer(b).as_span<DT>();
-        auto out_span = CPUBuffer::as_cpubuffer(out).as_span<DT>();
+        auto a_span = cast_as_subclass<Buffer, CPUBuffer>(a).as_span<DT>();
+        auto b_span = cast_as_subclass<Buffer, CPUBuffer>(b).as_span<DT>();
+        auto out_span = cast_as_subclass<Buffer, CPUBuffer>(out).as_span<DT>();
 
         compute::add<T>(a_span, b_span, out_span, N);
     });

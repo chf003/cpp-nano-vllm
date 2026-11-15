@@ -24,7 +24,6 @@ target_compile_definitions(benchmark PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
 
-
 # --- add unit tests ---
 # use google test framework
 include(CTest)

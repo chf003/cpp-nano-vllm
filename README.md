@@ -1,7 +1,7 @@
 # Cpp Nano vLLM
 
 This project is a C++ implementation of a lightweight inference engine for LLMs, v1 supporting following features:
-- [] support cpu, metal backend
+- [x] support cpu, metal backend
 - [] gpu memory allocation at startup, and divide into block tables
 - [] Virtual KV block table in cpu side
 - [] Scheduler handling request scheduling

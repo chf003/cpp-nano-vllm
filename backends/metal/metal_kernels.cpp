@@ -1,4 +1,5 @@
 #include "compute/metal_kernels.hpp"
+#include "compute/backend.hpp"
 #include "compute/metal_backend.hpp"
 
 namespace compute {
@@ -23,9 +24,10 @@ void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
     auto &pipeline = this->_backend.get_pipeline(kernel_name);
     encoder->setComputePipelineState(&pipeline);
 
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(a).data(), 0, 0);
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(b).data(), 0, 1);
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(out).data(), 0, 2);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(a).data(), 0, 0);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(b).data(), 0, 1);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(out).data(), 0,
+                       2);
 
     const auto length = N;
     if (length > std::numeric_limits<std::uint32_t>::max()) {

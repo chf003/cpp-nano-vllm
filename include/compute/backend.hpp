@@ -21,6 +21,16 @@ enum class BackendKind {
     CPU,
 };
 
+inline std::string_view backend_name(BackendKind kind) {
+    switch (kind) {
+    case compute::BackendKind::CPU:
+        return "cpu";
+    case compute::BackendKind::Metal:
+        return "metal";
+    }
+    throw std::invalid_argument("Backend not supported");
+}
+
 // backend owned memory
 class Buffer {
   public:
@@ -75,5 +85,26 @@ class Backend {
 };
 
 std::unique_ptr<Backend> create_backend(BackendKind kind);
+
+template <typename Base, typename Subclass>
+const Subclass &cast_as_subclass(const Base &base);
+
+template <typename Base, typename Subclass>
+inline const Subclass &cast_as_subclass(const Base &base) {
+    const auto *ptr = dynamic_cast<const Subclass *>(&base);
+    if (!ptr) {
+        throw std::invalid_argument("Subclass Type Mismatch");
+    }
+    return *ptr;
+}
+
+template <typename Base, typename Subclass>
+inline Subclass &cast_as_subclass(Base &base) {
+    auto *ptr = dynamic_cast<Subclass *>(&base);
+    if (!ptr) {
+        throw std::invalid_argument("Subclass Type Mismatch");
+    }
+    return *ptr;
+}
 
 } // namespace compute

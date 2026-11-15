@@ -50,9 +50,6 @@ class MetalBuffer : public Buffer {
 
     MTL::Buffer &data() const noexcept { return *this->_buffer.get(); }
 
-    static const MetalBuffer &as_metalbuffer(const Buffer &buffer);
-    static MetalBuffer &as_metalbuffer(Buffer &buffer);
-
   private:
     NS::SharedPtr<MTL::Buffer> _buffer;
 };

@@ -1,3 +1,4 @@
+#include "compute/backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
 #include "gtest/gtest.h"
@@ -20,7 +21,8 @@ TEST(MetalBufferTest, Data) {
     buffer_f32->upload(std::as_bytes(std::span{vec_f32}));
     // confirm buffer byte match
     auto buffer_f32_data =
-        compute::MetalBuffer::as_metalbuffer(*buffer_f32.get())
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            *buffer_f32.get())
             .data()
             .contents();
     auto buffer_f32_data_cast = static_cast<float *>(buffer_f32_data);
@@ -35,7 +37,8 @@ TEST(MetalBufferTest, Data) {
         std::vector<uint8_t>{1, 16, std::numeric_limits<uint8_t>::max()};
     buffer_uint8->upload(std::as_bytes(std::span{vec_uint8}));
     auto buffer_uint8_data =
-        compute::MetalBuffer::as_metalbuffer(*buffer_uint8.get())
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            *buffer_uint8.get())
             .data()
             .contents();
     auto buffer_uint8_data_cast = static_cast<uint8_t *>(buffer_uint8_data);
@@ -72,7 +75,10 @@ TEST(MetalBackendTest, Float32Add) {
 
     // check output
     auto out_data =
-        compute::MetalBuffer::as_metalbuffer(*out.get()).data().contents();
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            *out.get())
+            .data()
+            .contents();
     auto out_data_f32 = static_cast<float *>(out_data);
     for (size_t i = 0; i < N; i++) {
         EXPECT_EQ(out_data_f32[i], avec_f32[i] + bvec_f32[i]);
@@ -113,7 +119,10 @@ TEST(MetalBackendTest, Int8AddOverflow) {
     session->synchronize();
 
     auto out_data =
-        compute::MetalBuffer::as_metalbuffer(*out.get()).data().contents();
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            *out.get())
+            .data()
+            .contents();
     auto out_data_u8 = static_cast<uint8_t *>(out_data);
     EXPECT_EQ(out_data_u8[0], 0);
     for (size_t i = 1; i < a->size(); i++) {

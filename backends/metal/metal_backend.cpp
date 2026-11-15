@@ -58,21 +58,6 @@ void MetalBuffer::download(std::span<std::byte> dst) const {
     std::memcpy(dst.data(), this->_buffer->contents(), this->size_bytes());
 }
 
-const MetalBuffer &MetalBuffer::as_metalbuffer(const Buffer &buffer) {
-    const auto *ptr = dynamic_cast<const MetalBuffer *>(&buffer);
-    if (!ptr) {
-        throw std::invalid_argument("Expected Metal Buffer");
-    }
-    return *ptr;
-}
-MetalBuffer &MetalBuffer::as_metalbuffer(Buffer &buffer) {
-    auto *ptr = dynamic_cast<MetalBuffer *>(&buffer);
-    if (!ptr) {
-        throw std::invalid_argument("Expected CPU Buffer");
-    }
-    return *ptr;
-}
-
 /** MetalSession Implementation */
 MetalSession::MetalSession(MetalBackend &backend)
     : _queue(NS::TransferPtr(backend.device().newCommandQueue())),

@@ -55,9 +55,6 @@ class CPUBuffer : public Buffer {
         return std::span<const dtype_t<T>>(ptr, this->size());
     };
 
-    static const CPUBuffer &as_cpubuffer(const Buffer &buffer);
-    static CPUBuffer &as_cpubuffer(Buffer &buffer);
-
   private:
     std::unique_ptr<std::byte[]> _buffer;
 };
