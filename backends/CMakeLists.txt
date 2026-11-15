@@ -1,20 +1,12 @@
 # --- cpp backend library ---
-add_library(cpu_kernels STATIC
-    cpu/cpu_kernels.cpp
-)
-target_compile_features(cpu_kernels PUBLIC cxx_std_20)
-target_include_directories(cpu_kernels PUBLIC
-    "${PROJECT_SOURCE_DIR}/include"
-)
-
 add_library(cpu_backend STATIC
     cpu/cpu_backend.cpp
+    cpu/cpu_kernels.cpp
 )
 target_compile_features(cpu_backend PUBLIC cxx_std_20)
 target_include_directories(cpu_backend PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
-target_link_libraries(cpu_backend PRIVATE cpu_kernels)
 
 
 # --- Metal C++ Runtime Library ---

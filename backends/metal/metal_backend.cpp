@@ -74,52 +74,6 @@ MetalSession::MetalSession(MetalBackend &backend)
     : _queue(NS::TransferPtr(backend.device().newCommandQueue())),
       _backend(backend) {}
 
-void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
-                       size_t N) {
-    // confirm length match
-    // check dtype match
-    if (a.dtype() != b.dtype()) {
-        throw std::invalid_argument("Mismatched DType");
-    }
-
-    if (a.size() != b.size() || a.size() != out.size() || a.size() != N) {
-        throw std::invalid_argument("Mismatched length");
-    }
-
-    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
-    MTL::CommandBuffer *cmd = this->_queue->commandBuffer();
-    MTL::ComputeCommandEncoder *encoder = cmd->computeCommandEncoder();
-
-    auto &pipeline =
-        this->_backend.get_pipeline(metal_kernel_router(a.dtype(), "add_vec"));
-    encoder->setComputePipelineState(&pipeline);
-
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(a).data(), 0, 0);
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(b).data(), 0, 1);
-    encoder->setBuffer(&MetalBuffer::as_metalbuffer(out).data(), 0, 2);
-
-    const auto length = N;
-    if (length > std::numeric_limits<std::uint32_t>::max()) {
-        throw std::overflow_error("array size out of limit");
-    }
-    const auto length_u32 = static_cast<std::uint32_t>(length);
-    encoder->setBytes(&length_u32, sizeof(uint32_t), 3);
-
-    // 256 threads per block by default
-    const auto threadsPerBlock =
-        std::min<NS::UInteger>(256, pipeline.maxTotalThreadsPerThreadgroup());
-    // block number
-    const auto blockDim = (length_u32 + threadsPerBlock - 1) / threadsPerBlock;
-
-    encoder->dispatchThreadgroups(MTL::Size(blockDim, 1, 1),
-                                  MTL::Size(threadsPerBlock, 1, 1));
-    encoder->endEncoding();
-    // Keep the command buffer alive after the pool exits
-    _last_cmd = NS::RetainPtr(cmd);
-
-    cmd->commit();
-}
-
 void MetalSession::synchronize() {
     if (!this->_last_cmd) {
         return;

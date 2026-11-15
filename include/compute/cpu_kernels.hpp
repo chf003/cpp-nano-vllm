@@ -2,7 +2,7 @@
 
 #include <span>
 
-namespace cpu_kernels {
+namespace compute {
 
 template <typename T>
 void add(std::span<const T> a, std::span<const T> b, std::span<T> output,
@@ -12,4 +12,4 @@ void add(std::span<const T> a, std::span<const T> b, std::span<T> output,
     }
 }
 
-} // namespace cpu_kernels
+} // namespace compute
