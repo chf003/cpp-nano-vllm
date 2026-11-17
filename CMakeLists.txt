@@ -13,6 +13,7 @@ include(FetchContent)
 add_subdirectory(backends/metal/kernels)
 add_subdirectory(backends/)
 add_subdirectory(examples/)
+add_subdirectory(src/)
 
 add_executable(benchmark src/benchmark.cpp)
 target_compile_features(benchmark PRIVATE cxx_std_20)

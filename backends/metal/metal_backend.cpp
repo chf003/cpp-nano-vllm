@@ -40,22 +40,47 @@ MetalBuffer::MetalBuffer(DType dtype, size_t size, MTL::Device &device)
     }
 }
 
-void MetalBuffer::upload(std::span<const std::byte> src) {
+void MetalBuffer::upload(std::span<const std::byte> src, size_t byte_offset) {
     // confirm size match
-    if (src.size_bytes() != this->size_bytes()) {
-        throw std::invalid_argument("Upload size mismatch");
+    if (byte_offset > this->size_bytes() ||
+        src.size_bytes() > this->size_bytes() - byte_offset) {
+        throw std::invalid_argument("Upload size exceed buffer boundary");
+    }
+    // Validate offset and length first.
+    if (src.empty()) {
+        return;
     }
 
+    std::byte *data = static_cast<std::byte *>(this->_buffer->contents());
     // memcp to buffer
-    std::memcpy(this->_buffer->contents(), src.data(), this->size_bytes());
+    std::memcpy(data + byte_offset, src.data(), src.size_bytes());
 }
 
-void MetalBuffer::download(std::span<std::byte> dst) const {
+void MetalBuffer::download(std::span<std::byte> dst, size_t byte_offset) const {
     // confirm size match
-    if (dst.size_bytes() != this->size_bytes()) {
-        throw std::invalid_argument("Download size mismatch");
+    if (byte_offset > this->size_bytes() ||
+        dst.size_bytes() > this->size_bytes() - byte_offset) {
+        throw std::invalid_argument("Download size exceed buffer boundary");
     }
-    std::memcpy(dst.data(), this->_buffer->contents(), this->size_bytes());
+    if (dst.empty()) {
+        return;
+    }
+
+    std::byte *data = static_cast<std::byte *>(this->_buffer->contents());
+    std::memcpy(dst.data(), data + byte_offset, dst.size_bytes());
+}
+
+std::span<const std::byte> MetalBuffer::as_span() const noexcept {
+    void *raw = _buffer.get()->contents();
+    std::span<const std::byte> bytes =
+        std::span{static_cast<std::byte *>(raw), size_bytes()};
+    return bytes;
+}
+std::span<std::byte> MetalBuffer::as_span() noexcept {
+    void *raw = _buffer.get()->contents();
+    std::span<std::byte> bytes =
+        std::span{static_cast<std::byte *>(raw), size_bytes()};
+    return bytes;
 }
 
 /** MetalSession Implementation */

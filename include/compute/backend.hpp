@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compute/dtype.hpp"
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -35,8 +36,15 @@ inline std::string_view backend_name(BackendKind kind) {
 class Buffer {
   public:
     virtual ~Buffer() = default;
-    virtual void upload(std::span<const std::byte> src) = 0;
-    virtual void download(std::span<std::byte> dst) const = 0;
+    virtual void upload(std::span<const std::byte> src,
+                        size_t byte_offset = 0) = 0;
+    virtual void download(std::span<std::byte> dst,
+                          size_t byte_offset = 0) const = 0;
+    virtual BackendKind kind() const noexcept = 0;
+    virtual std::span<const std::byte> as_span() const noexcept = 0;
+    virtual std::span<std::byte> as_span() noexcept = 0;
+    // TODO copy from support cross device data movement
+    void copy_from(const Buffer &src) { std::runtime_error("Unimplemented"); }
     size_t size_bytes() const noexcept { return this->_size_bytes; };
     DType dtype() const noexcept { return this->_dtype; };
     size_t size() const noexcept { return this->_size; };
@@ -66,13 +74,13 @@ class Session {
     virtual ~Session() = default;
 
     virtual void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
-        throw std::logic_error("addition is not supported");
+        throw std::runtime_error("addition is not supported");
     };
     virtual void synchronize() {
-        throw std::logic_error("Synchronize is not implemented");
+        throw std::runtime_error("Synchronize is not implemented");
     }
     virtual std::vector<KernelTiming> collect_kernel_timing() {
-        throw std::logic_error("collect timing not implemented");
+        throw std::runtime_error("collect timing not implemented");
     };
 };
 

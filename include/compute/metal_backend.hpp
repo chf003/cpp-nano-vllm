@@ -45,8 +45,14 @@ class MetalBuffer : public Buffer {
   public:
     MetalBuffer(DType dtype, size_t size, MTL::Device &device);
 
-    void upload(std::span<const std::byte> src) override;
-    void download(std::span<std::byte> dst) const override;
+    BackendKind kind() const noexcept override { return BackendKind::Metal; };
+    void upload(std::span<const std::byte> src,
+                size_t byte_offset = 0) override;
+    void download(std::span<std::byte> dst,
+                  size_t byte_offset = 0) const override;
+
+    std::span<const std::byte> as_span() const noexcept override;
+    std::span<std::byte> as_span() noexcept override;
 
     MTL::Buffer &data() const noexcept { return *this->_buffer.get(); }
 

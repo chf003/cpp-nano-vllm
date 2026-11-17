@@ -33,12 +33,17 @@ class CPUBuffer : public Buffer {
   public:
     CPUBuffer(DType dtype, size_t size);
 
-    void upload(std::span<const std::byte> src) override;
-    void download(std::span<std::byte> dst) const override;
+    BackendKind kind() const noexcept override { return BackendKind::CPU; };
+    void upload(std::span<const std::byte> src,
+                size_t byte_offset = 0) override;
+    void download(std::span<std::byte> dst,
+                  size_t byte_offset = 0) const override;
 
     std::byte *data() noexcept;
     const std::byte *data() const noexcept;
 
+    std::span<const std::byte> as_span() const noexcept override;
+    std::span<std::byte> as_span() noexcept override;
     template <DType T> std::span<dtype_t<T>> as_span() {
         if (this->dtype() != T) {
             throw std::invalid_argument("DType mismatch");

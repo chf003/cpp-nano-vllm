@@ -16,19 +16,40 @@ CPUBuffer::CPUBuffer(DType dtype, size_t size) : Buffer(dtype, size) {
     // TODO: confirm the bytes within device limit
     this->_buffer = std::make_unique<std::byte[]>(this->size_bytes());
 }
-
-void CPUBuffer::upload(std::span<const std::byte> src) {
-    if (src.size_bytes() != this->size_bytes()) {
-        throw std::invalid_argument("source size doesn't match target size");
-    }
-
-    std::memcpy(this->_buffer.get(), src.data(), src.size_bytes());
+std::span<const std::byte> CPUBuffer::as_span() const noexcept {
+    std::span<const std::byte> bytes =
+        std::span{_buffer.get(), this->size_bytes()};
+    return bytes;
 }
-void CPUBuffer::download(std::span<std::byte> dst) const {
-    if (dst.size_bytes() != this->size_bytes()) {
-        throw std::invalid_argument("source size doesn't match target size");
+std::span<std::byte> CPUBuffer::as_span() noexcept {
+    std::span<std::byte> bytes = std::span{_buffer.get(), this->size_bytes()};
+    return bytes;
+}
+
+void CPUBuffer::upload(std::span<const std::byte> src, size_t byte_offset) {
+    if (byte_offset > this->size_bytes() ||
+        src.size_bytes() > this->size_bytes() - byte_offset) {
+        throw std::invalid_argument("Upload size exceed buffer boundary");
     }
-    std::memcpy(dst.data(), this->_buffer.get(), dst.size_bytes());
+
+    // Validate offset and length first.
+    if (src.empty()) {
+        return;
+    }
+
+    std::memcpy(this->_buffer.get() + byte_offset, src.data(),
+                src.size_bytes());
+}
+void CPUBuffer::download(std::span<std::byte> dst, size_t byte_offset) const {
+    if (byte_offset > this->size_bytes() ||
+        dst.size_bytes() > this->size_bytes() - byte_offset) {
+        throw std::invalid_argument("Download size exceed buffer boundary");
+    }
+    if (dst.empty()) {
+        return;
+    }
+    std::memcpy(dst.data(), this->_buffer.get() + byte_offset,
+                dst.size_bytes());
 }
 
 std::byte *CPUBuffer::data() noexcept {
