@@ -41,8 +41,9 @@ class Buffer {
     virtual void download(std::span<std::byte> dst,
                           size_t byte_offset = 0) const = 0;
     virtual BackendKind kind() const noexcept = 0;
-    virtual std::span<const std::byte> as_span() const noexcept = 0;
-    virtual std::span<std::byte> as_span() noexcept = 0;
+    virtual std::span<const std::byte> as_span(size_t byte_offset,
+                                               size_t length) const = 0;
+    virtual std::span<std::byte> as_span(size_t byte_offset, size_t length) = 0;
     // TODO copy from support cross device data movement
     void copy_from(const Buffer &src) { std::runtime_error("Unimplemented"); }
     virtual size_t size_bytes() const noexcept = 0;

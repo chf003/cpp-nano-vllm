@@ -6,10 +6,8 @@
 #include <Metal/MTLComputePipeline.hpp>
 #include <Metal/MTLDevice.hpp>
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -68,17 +66,26 @@ void MetalBuffer::download(std::span<std::byte> dst, size_t byte_offset) const {
     std::memcpy(dst.data(), data + byte_offset, dst.size_bytes());
 }
 
-std::span<const std::byte> MetalBuffer::as_span() const noexcept {
+std::span<const std::byte> MetalBuffer::as_span(size_t byte_offset,
+                                                size_t length) const {
+    // confirm byte offset, length valid
+    if (byte_offset > size_bytes() || length > size_bytes() - byte_offset) {
+        throw std::out_of_range("Span range out of buffer boundary");
+    }
     void *raw = _buffer.get()->contents();
     std::span<const std::byte> bytes =
         std::span{static_cast<std::byte *>(raw), size_bytes()};
-    return bytes;
+    return bytes.subspan(byte_offset, length);
 }
-std::span<std::byte> MetalBuffer::as_span() noexcept {
+std::span<std::byte> MetalBuffer::as_span(size_t byte_offset, size_t length) {
+    // confirm byte offset, length valid
+    if (byte_offset > size_bytes() || length > size_bytes() - byte_offset) {
+        throw std::out_of_range("Span range out of buffer boundary");
+    }
     void *raw = _buffer.get()->contents();
     std::span<std::byte> bytes =
         std::span{static_cast<std::byte *>(raw), size_bytes()};
-    return bytes;
+    return bytes.subspan(byte_offset, length);
 }
 
 /** MetalSession Implementation */

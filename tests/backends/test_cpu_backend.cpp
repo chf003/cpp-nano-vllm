@@ -1,8 +1,8 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/tensor.hpp"
-#include <array>
 #include "gtest/gtest.h"
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,7 @@ TEST(CPUBufferTest, Initialization) {
     compute::CPUBuffer buffer(32);
 
     EXPECT_EQ(buffer.size_bytes(), 32);
-    EXPECT_EQ(buffer.as_span().size_bytes(), 32);
+    EXPECT_EQ(buffer.as_span(0, buffer.size_bytes()).size_bytes(), 32);
 }
 
 // test
@@ -29,12 +29,12 @@ TEST_P(CPUBufferSizeTest, Initialization) {
     compute::CPUBuffer buffer(byte_size);
 
     EXPECT_EQ(buffer.size_bytes(), byte_size);
-    EXPECT_EQ(buffer.as_span().size_bytes(), byte_size);
+    EXPECT_EQ(buffer.as_span(0, buffer.size_bytes()).size_bytes(), byte_size);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    DifferentSizes, CPUBufferSizeTest,
-    ::testing::Values(size_t{128}, size_t{64}, size_t{17}));
+INSTANTIATE_TEST_SUITE_P(DifferentSizes, CPUBufferSizeTest,
+                         ::testing::Values(size_t{128}, size_t{64},
+                                           size_t{17}));
 
 TEST(CPUBufferDataTest, DataLoad) {
     compute::CPUBuffer buffer(16 * sizeof(float));

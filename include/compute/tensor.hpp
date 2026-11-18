@@ -94,6 +94,28 @@ class Tensor {
         std::span<std::byte> dst_as_bytes = std::as_writable_bytes(dst);
         _buffer->download(dst_as_bytes, (offset + _offset) * dtype_bytes(T));
     }
+    template <DType T> std::span<dtype_t<T>> as_span() {
+        // ensure data type match
+        if (_dtype != T) {
+            throw std::invalid_argument("Span data type mismatch");
+        }
+        // ensure is continuous
+        if (!is_continuous()) {
+            throw std::runtime_error("Tensor must be continuous");
+        }
+        return compute::as_span<T>(data().as_span(byte_offset(), nbytes()));
+    }
+    template <DType T> std::span<const dtype_t<T>> as_span() const {
+        // ensure data type match
+        if (_dtype != T) {
+            throw std::invalid_argument("Span data type mismatch");
+        }
+        // ensure is continuous
+        if (!is_continuous()) {
+            throw std::runtime_error("Tensor must be continuous");
+        }
+        return compute::as_span<T>(data().as_span(byte_offset(), nbytes()));
+    }
     void to_device(BackendKind kind, Backend &backend);
 
   private:

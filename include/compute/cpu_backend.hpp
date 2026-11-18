@@ -41,8 +41,9 @@ class CPUBuffer : public Buffer {
     std::byte *data() noexcept;
     const std::byte *data() const noexcept;
 
-    std::span<const std::byte> as_span() const noexcept override;
-    std::span<std::byte> as_span() noexcept override;
+    std::span<const std::byte> as_span(size_t byte_offset,
+                                       size_t length) const override;
+    std::span<std::byte> as_span(size_t byte_offset, size_t length) override;
 
   private:
     size_t _size_bytes;

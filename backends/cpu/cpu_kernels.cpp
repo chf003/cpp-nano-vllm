@@ -30,12 +30,12 @@ void CPUSession::add(const Tensor &a, const Tensor &b, Tensor &out) {
     // get dtype
     dispatch_dtype(a.dtype(), [&]<DType DT>() {
         using T = dtype_t<DT>;
-        auto a_span = compute::as_span<DT>(
-            a.data().as_span().subspan(a.byte_offset(), a.nbytes()));
-        auto b_span = compute::as_span<DT>(
-            b.data().as_span().subspan(b.byte_offset(), b.nbytes()));
+        auto a_span =
+            compute::as_span<DT>(a.data().as_span(a.byte_offset(), a.nbytes()));
+        auto b_span =
+            compute::as_span<DT>(b.data().as_span(b.byte_offset(), b.nbytes()));
         auto out_span = compute::as_span<DT>(
-            out.data().as_span().subspan(out.byte_offset(), out.nbytes()));
+            out.data().as_span(out.byte_offset(), out.nbytes()));
 
         compute::add<T>(a_span, b_span, out_span, a.numel());
     });

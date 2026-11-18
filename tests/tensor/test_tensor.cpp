@@ -318,3 +318,21 @@ TEST(TensorTest, DownloadChecksTensorBounds) {
     EXPECT_THROW(tensor.download<compute::DType::Float32>(empty, 5),
                  std::invalid_argument);
 }
+
+TEST(TensorTest, as_span) {
+    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto buffer = backend.allocate(16);
+    auto tensor =
+        compute::Tensor(std::move(buffer), {4}, compute::DType::Uint8, 3);
+    tensor.upload<compute::DType::Uint8>(std::vector<uint8_t>{1, 2, 3});
+    auto span = tensor.as_span<compute::DType::Uint8>();
+    EXPECT_EQ(span[0], 1);
+    EXPECT_EQ(span[1], 2);
+    EXPECT_EQ(span[2], 3);
+
+    std::vector<uint8_t> dst = std::vector<uint8_t>(16);
+    tensor.data().download(std::as_writable_bytes(std::span{dst}));
+    EXPECT_EQ(dst[3], 1);
+    EXPECT_EQ(dst[4], 2);
+    EXPECT_EQ(dst[5], 3);
+}

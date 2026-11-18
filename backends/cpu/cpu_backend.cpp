@@ -15,14 +15,23 @@ CPUBuffer::CPUBuffer(size_t byte_size) : _size_bytes(byte_size) {
     // TODO: confirm the bytes within device limit
     this->_buffer = std::make_unique<std::byte[]>(this->size_bytes());
 }
-std::span<const std::byte> CPUBuffer::as_span() const noexcept {
+std::span<const std::byte> CPUBuffer::as_span(size_t byte_offset,
+                                              size_t length) const {
+    // confirm byte offset, length valid
+    if (byte_offset > size_bytes() || length > size_bytes() - byte_offset) {
+        throw std::out_of_range("Span range out of buffer boundary");
+    }
     std::span<const std::byte> bytes =
         std::span{_buffer.get(), this->size_bytes()};
-    return bytes;
+    return bytes.subspan(byte_offset, length);
 }
-std::span<std::byte> CPUBuffer::as_span() noexcept {
+std::span<std::byte> CPUBuffer::as_span(size_t byte_offset, size_t length) {
+    // confirm byte offset, length valid
+    if (byte_offset > size_bytes() || length > size_bytes() - byte_offset) {
+        throw std::out_of_range("Span range out of buffer boundary");
+    }
     std::span<std::byte> bytes = std::span{_buffer.get(), this->size_bytes()};
-    return bytes;
+    return bytes.subspan(byte_offset, length);
 }
 
 void CPUBuffer::upload(std::span<const std::byte> src, size_t byte_offset) {

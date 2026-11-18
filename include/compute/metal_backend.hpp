@@ -51,8 +51,9 @@ class MetalBuffer : public Buffer {
     void download(std::span<std::byte> dst,
                   size_t byte_offset = 0) const override;
 
-    std::span<const std::byte> as_span() const noexcept override;
-    std::span<std::byte> as_span() noexcept override;
+    std::span<const std::byte> as_span(size_t byte_offset,
+                                       size_t length) const override;
+    std::span<std::byte> as_span(size_t byte_offset, size_t length) override;
 
     MTL::Buffer &data() const noexcept { return *this->_buffer.get(); }
 
