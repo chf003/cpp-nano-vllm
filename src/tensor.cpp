@@ -11,11 +11,6 @@
 
 namespace compute {
 
-size_t checked_bytes(size_t numel, DType dtype) {
-    const std::array<size_t, 2> factors{numel, dtype_bytes(dtype)};
-    return checked_mul(factors);
-}
-
 Tensor::Tensor(std::shared_ptr<Buffer> buffer, std::vector<size_t> shape,
                DType dtype, size_t offset)
     : _buffer(std::move(buffer)), _dtype(dtype), _shape(std::move(shape)),
@@ -201,10 +196,14 @@ size_t checked_mul(std::span<const size_t> shape) {
             throw std::invalid_argument("Zero dimension not allowed");
         }
         if (__builtin_mul_overflow(numel, dim, &result)) {
-            throw std::overflow_error("Tensor numel overflow");
+            throw std::overflow_error("Multiplication overflow");
         }
         numel = result;
     }
     return numel;
+}
+size_t checked_bytes(size_t numel, DType dtype) {
+    const std::array<size_t, 2> factors{numel, dtype_bytes(dtype)};
+    return checked_mul(factors);
 }
 } // namespace compute

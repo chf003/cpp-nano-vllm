@@ -26,9 +26,9 @@ void MetalSession::add(const Tensor &a, const Tensor &b, Tensor &out) {
         throw std::invalid_argument("Addition requires continuous tensors");
     }
     const auto length = a.numel();
-    if (length > std::numeric_limits<std::uint32_t>::max()) {
-        throw std::overflow_error("array size out of limit");
-    }
+    // if (length > std::numeric_limits<std::uint64_t>::max()) {
+    //     throw std::overflow_error("array size out of limit: u64");
+    // }
 
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
     MTL::CommandBuffer *cmd = this->_queue->commandBuffer();
@@ -42,17 +42,18 @@ void MetalSession::add(const Tensor &a, const Tensor &b, Tensor &out) {
                        a.byte_offset(), 0);
     encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(b.data()).data(),
                        b.byte_offset(), 1);
-    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(out.data()).data(),
-                       out.byte_offset(), 2);
+    encoder->setBuffer(
+        &cast_as_subclass<Buffer, MetalBuffer>(out.data()).data(),
+        out.byte_offset(), 2);
 
-    const auto length_u32 = static_cast<std::uint32_t>(length);
-    encoder->setBytes(&length_u32, sizeof(uint32_t), 3);
+    const auto length_u64 = static_cast<std::uint64_t>(length);
+    encoder->setBytes(&length_u64, sizeof(uint64_t), 3);
 
     // 256 threads per block by default
     const auto threadsPerBlock =
         std::min<NS::UInteger>(256, pipeline.maxTotalThreadsPerThreadgroup());
     // block number
-    const auto blockDim = (length_u32 + threadsPerBlock - 1) / threadsPerBlock;
+    const auto blockDim = (length_u64 + threadsPerBlock - 1) / threadsPerBlock;
 
     encoder->dispatchThreadgroups(MTL::Size(blockDim, 1, 1),
                                   MTL::Size(threadsPerBlock, 1, 1));
