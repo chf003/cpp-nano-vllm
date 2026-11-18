@@ -1,7 +1,5 @@
 #include "compute/metal_backend.hpp"
 #include "compute/backend.hpp"
-#include "compute/dtype.hpp"
-#include "compute/metal_kernels.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Foundation/NSString.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
@@ -21,8 +19,8 @@
 
 namespace compute {
 /** MetalBuffer Implementation */
-MetalBuffer::MetalBuffer(DType dtype, size_t size, MTL::Device &device)
-    : Buffer(dtype, size) {
+MetalBuffer::MetalBuffer(size_t byte_size, MTL::Device &device)
+    : _size_bytes(byte_size) {
 
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
 
@@ -188,8 +186,8 @@ MTL::ComputePipelineState &MetalBackend::get_pipeline(const std::string key) {
     return *index->second.get();
 }
 
-std::unique_ptr<Buffer> MetalBackend::allocate(DType dtype, size_t size) {
-    return std::make_unique<MetalBuffer>(dtype, size, *this->_device.get());
+std::unique_ptr<Buffer> MetalBackend::allocate(size_t byte_size) {
+    return std::make_unique<MetalBuffer>(byte_size, *this->_device.get());
 }
 std::unique_ptr<Session> MetalBackend::create_session() {
     return std::make_unique<MetalSession>(*this);

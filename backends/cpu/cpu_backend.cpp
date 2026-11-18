@@ -1,7 +1,6 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/backend.hpp"
 #include "compute/cpu_kernels.hpp"
-#include "compute/dtype.hpp"
 #include <chrono>
 #include <cstddef>
 #include <cstring>
@@ -12,7 +11,7 @@
 
 namespace compute {
 
-CPUBuffer::CPUBuffer(DType dtype, size_t size) : Buffer(dtype, size) {
+CPUBuffer::CPUBuffer(size_t byte_size) : _size_bytes(byte_size) {
     // TODO: confirm the bytes within device limit
     this->_buffer = std::make_unique<std::byte[]>(this->size_bytes());
 }
@@ -78,8 +77,8 @@ std::vector<KernelTiming> CPUSession::collect_kernel_timing() {
 
 // Backend
 CPUBackend::CPUBackend() {}
-std::unique_ptr<Buffer> CPUBackend::allocate(DType dtype, size_t size) {
-    return std::make_unique<CPUBuffer>(dtype, size);
+std::unique_ptr<Buffer> CPUBackend::allocate(size_t byte_size) {
+    return std::make_unique<CPUBuffer>(byte_size);
 }
 std::unique_ptr<Session> CPUBackend::create_session() {
     return std::make_unique<CPUSession>();

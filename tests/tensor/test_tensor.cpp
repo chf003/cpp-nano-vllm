@@ -18,46 +18,55 @@
 TEST(TensorTest, InitializationCPU) {
     // cpu buffer
     auto backend = compute::CPUBackend();
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // check tensor buffer type
     auto &data = tensor.data();
     EXPECT_EQ(typeid(data), typeid(compute::CPUBuffer));
     auto expected_stride = std::vector<size_t>{8, 4, 1};
     EXPECT_EQ(tensor.stride(), expected_stride);
+    EXPECT_EQ(tensor.dtype(), compute::DType::Float32);
+    EXPECT_EQ(tensor.nbytes(), 16 * sizeof(float));
 }
 
 TEST(TensorTest, InitializationMetal) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{4, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{4, 4},
+                                  compute::DType::Float32);
     // check tensor buffer type
     auto &data = tensor.data();
     EXPECT_EQ(typeid(data), typeid(compute::MetalBuffer));
     auto expected_stride = std::vector<size_t>{4, 1};
     EXPECT_EQ(tensor.stride(), expected_stride);
+    EXPECT_EQ(tensor.dtype(), compute::DType::Float32);
+    EXPECT_EQ(tensor.nbytes(), 16 * sizeof(float));
 }
 
 TEST(TensorTest, Index) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{4, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{4, 4},
+                                  compute::DType::Float32);
 
     // check tensor buffer type
     auto &data = tensor.data();
     EXPECT_EQ(typeid(data), typeid(compute::MetalBuffer));
     auto expected_stride = std::vector<size_t>{4, 1};
     EXPECT_EQ(tensor.stride(), expected_stride);
+    EXPECT_EQ(tensor.dtype(), compute::DType::Float32);
+    EXPECT_EQ(tensor.nbytes(), 16 * sizeof(float));
     for (size_t i = 0; i < tensor.shape()[0]; i++) {
         for (size_t j = 0; j < tensor.shape()[1]; j++) {
             auto indices = std::vector<size_t>{i, j};
@@ -70,16 +79,18 @@ TEST(TensorTest, Index) {
 TEST(TensorTest, Reshape) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // reshape to [4,4]
     auto new_tensor = tensor.reshape(std::vector<size_t>{4, 4});
+    EXPECT_EQ(new_tensor.dtype(), tensor.dtype());
     auto expected_shape = std::vector<size_t>{4, 4};
     EXPECT_EQ(new_tensor.shape(), expected_shape);
     // new tensor [1, 2] = 7, [2, 3] = 12
@@ -94,16 +105,18 @@ TEST(TensorTest, Reshape) {
 TEST(TensorTest, Permute) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // permute to [2,0,1]
     auto new_tensor = tensor.permute(std::vector<size_t>{2, 0, 1});
+    EXPECT_EQ(new_tensor.dtype(), tensor.dtype());
     EXPECT_EQ(new_tensor.shape().size(), tensor.shape().size());
     auto expected_shape = std::vector<size_t>{4, 2, 2};
     EXPECT_EQ(new_tensor.shape(), expected_shape);
@@ -122,16 +135,18 @@ TEST(TensorTest, Permute) {
 TEST(TensorTest, Select) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // select dimension 1, index 1
     auto new_tensor = tensor.select(1, 1);
+    EXPECT_EQ(new_tensor.dtype(), tensor.dtype());
     EXPECT_EQ(new_tensor.shape().size(), tensor.shape().size() - 1);
     auto expected_shape = std::vector<size_t>{2, 4};
     EXPECT_EQ(new_tensor.shape(), expected_shape);
@@ -147,16 +162,18 @@ TEST(TensorTest, Select) {
 TEST(TensorTest, Narrow) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // narrow dim2,  1:3
     auto new_tensor = tensor.narrow(2, 1, 2);
+    EXPECT_EQ(new_tensor.dtype(), tensor.dtype());
     EXPECT_EQ(new_tensor.shape().size(), tensor.shape().size());
     auto expected_shape = std::vector<size_t>{2, 2, 2};
     EXPECT_EQ(new_tensor.shape(), expected_shape);
@@ -197,6 +214,7 @@ TEST(TensorTest, u8) {
               15);
 
     auto new_tensor = tensor.select(1, 1);
+    EXPECT_EQ(new_tensor.dtype(), tensor.dtype());
     EXPECT_EQ(new_tensor.at<compute::DType::Uint8>(std::array<size_t, 2>{0, 2}),
               7);
 }
@@ -204,14 +222,15 @@ TEST(TensorTest, u8) {
 TEST(TensorTest, upload) {
     // metal buffer
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto buffer = backend.allocate(compute::DType::Float32, 16);
+    auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
     std::iota(vec.begin(), vec.end(), 1);
     buffer->upload(std::as_bytes(std::span{vec}));
 
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
-    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4});
+    auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
+                                  compute::DType::Float32);
     // partial upload
     std::array<float, 4> data{0, 0, 0, 0};
     tensor.upload<compute::DType::Float32>(data);
@@ -225,10 +244,10 @@ TEST(TensorTest, upload) {
 TEST(TensorTest, PartialUploadHonorsTensorOffset) {
     compute::CPUBackend backend;
     std::shared_ptr<compute::Buffer> buffer =
-        backend.allocate(compute::DType::Float32, 8);
+        backend.allocate(8 * sizeof(float));
     const std::array<float, 8> initial{1, 2, 3, 4, 5, 6, 7, 8};
     buffer->upload(std::as_bytes(std::span{initial}));
-    compute::Tensor tensor(buffer, {4}, 2);
+    compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
 
     const std::array<float, 2> update{42, 43};
     tensor.upload<compute::DType::Float32>(update, 1);
@@ -242,8 +261,8 @@ TEST(TensorTest, PartialUploadHonorsTensorOffset) {
 TEST(TensorTest, UploadChecksTensorBounds) {
     compute::CPUBackend backend;
     std::shared_ptr<compute::Buffer> buffer =
-        backend.allocate(compute::DType::Float32, 8);
-    compute::Tensor tensor(buffer, {4}, 2);
+        backend.allocate(8 * sizeof(float));
+    compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
     const std::array<float, 4> data{1, 2, 3, 4};
 
     EXPECT_THROW(tensor.upload<compute::DType::Float32>(data, 1),
@@ -271,10 +290,10 @@ TEST(TensorTest, Download) {
 TEST(TensorTest, PartialDownloadHonorsTensorOffset) {
     compute::CPUBackend backend;
     std::shared_ptr<compute::Buffer> buffer =
-        backend.allocate(compute::DType::Float32, 8);
+        backend.allocate(8 * sizeof(float));
     const std::array<float, 8> initial{1, 2, 3, 4, 5, 6, 7, 8};
     buffer->upload(std::as_bytes(std::span{initial}));
-    const compute::Tensor tensor(buffer, {4}, 2);
+    const compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
 
     std::array<float, 2> actual{};
     tensor.download<compute::DType::Float32>(actual, 2);
@@ -285,8 +304,8 @@ TEST(TensorTest, PartialDownloadHonorsTensorOffset) {
 TEST(TensorTest, DownloadChecksTensorBounds) {
     compute::CPUBackend backend;
     std::shared_ptr<compute::Buffer> buffer =
-        backend.allocate(compute::DType::Float32, 8);
-    const compute::Tensor tensor(buffer, {4}, 2);
+        backend.allocate(8 * sizeof(float));
+    const compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
     std::array<float, 4> data{};
 
     EXPECT_THROW(tensor.download<compute::DType::Float32>(data, 1),

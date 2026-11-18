@@ -13,7 +13,7 @@ class Tensor {
 
   public:
     Tensor(std::shared_ptr<Buffer> buffer, std::vector<size_t> shape,
-           size_t offset = 0);
+           DType dtype, size_t offset = 0);
 
     size_t ndim() const noexcept;
     BackendKind backend() const noexcept;
@@ -22,6 +22,7 @@ class Tensor {
     size_t size(size_t dim) const;
     size_t numel() const;
     size_t nbytes() const;
+    size_t byte_offset() const;
     DType dtype() const;
     bool is_continuous() const;
     Tensor reshape(std::vector<size_t> new_shape) const;
@@ -36,7 +37,7 @@ class Tensor {
     Buffer &data() noexcept;
     template <DType T> dtype_t<T> at(std::span<const size_t> indices) const {
         // ensure dtype match
-        if (_buffer->dtype() != T) {
+        if (_dtype != T) {
             throw std::invalid_argument("DType mismatch");
         }
         size_t index = storage_index(indices);
@@ -44,7 +45,7 @@ class Tensor {
         // cast bytes
         dtype_t<T> value;
         _buffer->download(std::as_writable_bytes(std::span{&value, size_t{1}}),
-                          index * dtype_bytes(_buffer->dtype()));
+                          index * dtype_bytes(_dtype));
         return value;
     }
     template <DType T>
@@ -56,7 +57,7 @@ class Tensor {
                 "non-continuous tensor upload is not supported");
         }
         // check dtype match
-        if (_buffer->dtype() != T) {
+        if (_dtype != T) {
             throw std::invalid_argument("Data type mismatch");
         }
 
@@ -79,7 +80,7 @@ class Tensor {
                 "non-continuous tensor download is not supported");
         }
         // check dtype match
-        if (_buffer->dtype() != T) {
+        if (_dtype != T) {
             throw std::invalid_argument("Data type mismatch");
         }
 
@@ -99,12 +100,15 @@ class Tensor {
     size_t storage_index(std::span<const size_t> indices) const;
 
     std::shared_ptr<Buffer> _buffer;
+    DType _dtype;
     std::vector<size_t> _shape;
+    // Storage offset and strides are measured in elements.
     size_t _offset;
     std::vector<size_t> _stride;
     BackendKind _backend;
 };
 
 size_t checked_mul(std::span<const size_t> shape);
+size_t checked_bytes(size_t numel, DType dtype);
 
 } // namespace compute

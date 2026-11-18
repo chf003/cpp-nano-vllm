@@ -1,5 +1,4 @@
 #include "compute/backend.hpp"
-#include "compute/dtype.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
@@ -25,7 +24,7 @@ class MetalBackend : public Backend {
     MetalBackend(const std::filesystem::path &metallib_path);
 
     BackendKind kind() const noexcept override { return BackendKind::Metal; };
-    std::unique_ptr<Buffer> allocate(DType dtype, size_t size) override;
+    std::unique_ptr<Buffer> allocate(size_t byte_size) override;
     std::unique_ptr<Session> create_session() override;
     MTL::ComputePipelineState &get_pipeline(const std::string kernel_name);
 
@@ -43,9 +42,10 @@ class MetalBackend : public Backend {
 
 class MetalBuffer : public Buffer {
   public:
-    MetalBuffer(DType dtype, size_t size, MTL::Device &device);
+    MetalBuffer(size_t byte_size, MTL::Device &device);
 
     BackendKind kind() const noexcept override { return BackendKind::Metal; };
+    size_t size_bytes() const noexcept override { return _size_bytes; }
     void upload(std::span<const std::byte> src,
                 size_t byte_offset = 0) override;
     void download(std::span<std::byte> dst,
@@ -57,6 +57,7 @@ class MetalBuffer : public Buffer {
     MTL::Buffer &data() const noexcept { return *this->_buffer.get(); }
 
   private:
+    size_t _size_bytes;
     NS::SharedPtr<MTL::Buffer> _buffer;
 };
 

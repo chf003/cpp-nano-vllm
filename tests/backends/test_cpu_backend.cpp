@@ -1,62 +1,41 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "gtest/gtest.h"
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <limits>
 #include <span>
 #include <stdexcept>
-#include <tuple>
 #include <vector>
 
 // plain test not using parametrize
 TEST(CPUBufferTest, Initialization) {
-    compute::CPUBuffer buffer(compute::DType::Float32, 32);
+    compute::CPUBuffer buffer(32);
 
-    EXPECT_EQ(buffer.dtype(), compute::DType::Float32);
-    EXPECT_EQ(buffer.size(), 32);
-    EXPECT_EQ(buffer.size_bytes(), 32 * sizeof(float));
+    EXPECT_EQ(buffer.size_bytes(), 32);
+    EXPECT_EQ(buffer.as_span().size_bytes(), 32);
 }
 
-using TestCase = std::tuple<compute::DType, size_t, size_t>;
-
 // test
-class CPUBufferSizeTest : public ::testing::TestWithParam<TestCase> {};
+class CPUBufferSizeTest : public ::testing::TestWithParam<size_t> {};
 
 // test initialization
 TEST_P(CPUBufferSizeTest, Initialization) {
-    auto [dtype, size, expected_size_bytes] = GetParam();
-    compute::CPUBuffer buffer(dtype, size);
+    const size_t byte_size = GetParam();
+    compute::CPUBuffer buffer(byte_size);
 
-    EXPECT_EQ(buffer.dtype(), dtype);
-    EXPECT_EQ(buffer.size(), size);
-    EXPECT_EQ(buffer.size_bytes(), expected_size_bytes);
+    EXPECT_EQ(buffer.size_bytes(), byte_size);
+    EXPECT_EQ(buffer.as_span().size_bytes(), byte_size);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     DifferentSizes, CPUBufferSizeTest,
-    ::testing::Values(TestCase{compute::DType::Float32, 32, 32 * 4},
-                      TestCase{compute::DType::Int32, 16, 16 * 4},
-                      TestCase{compute::DType::Uint8, 128, 128}));
-
-// test size overflow throws error
-class CPUBufferSizeOverflowTest : public ::testing::TestWithParam<TestCase> {};
-
-TEST_P(CPUBufferSizeOverflowTest, SizeOverflow) {
-    auto [dtype, size, expected_size_bytes] = GetParam();
-
-    EXPECT_THROW(compute::CPUBuffer buffer(dtype, size), std::overflow_error);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    Float32Overflow, CPUBufferSizeOverflowTest,
-    ::testing::Values(TestCase{
-        compute::DType::Float32, std::numeric_limits<size_t>::max() / 4 + 1,
-        (std::numeric_limits<size_t>::max() / 4 + 1) * 4}));
+    ::testing::Values(size_t{128}, size_t{64}, size_t{17}));
 
 TEST(CPUBufferDataTest, DataLoad) {
-    compute::CPUBuffer buffer(compute::DType::Float32, 16);
+    compute::CPUBuffer buffer(16 * sizeof(float));
 
     // test upload data
     std::vector<float> vec(16);

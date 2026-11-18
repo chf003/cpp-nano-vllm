@@ -15,7 +15,8 @@ TEST(MetalBufferTest, Data) {
     auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
 
     // float32 buffer
-    auto buffer_f32 = backend.allocate(compute::DType::Float32, 3);
+    auto buffer_f32 = backend.allocate(3 * sizeof(float));
+    EXPECT_EQ(buffer_f32->size_bytes(), 3 * sizeof(float));
 
     const std::vector<float> vec_f32 = std::vector<float>{1.1, 16.2, 256.3};
     buffer_f32->upload(std::as_bytes(std::span{vec_f32}));
@@ -31,7 +32,8 @@ TEST(MetalBufferTest, Data) {
     EXPECT_EQ(buffer_f32_data_cast[2], vec_f32[2]);
 
     // uint8 buffer
-    auto buffer_uint8 = backend.allocate(compute::DType::Uint8, 3);
+    auto buffer_uint8 = backend.allocate(3 * sizeof(uint8_t));
+    EXPECT_EQ(buffer_uint8->size_bytes(), 3 * sizeof(uint8_t));
 
     const std::vector<uint8_t> vec_uint8 =
         std::vector<uint8_t>{1, 16, std::numeric_limits<uint8_t>::max()};

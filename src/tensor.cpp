@@ -1,9 +1,9 @@
 #include "compute/tensor.hpp"
 #include "compute/backend.hpp"
 #include "compute/dtype.hpp"
+#include <array>
 #include <cstddef>
 #include <cstring>
-#include <mach/policy.h>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -11,35 +11,42 @@
 
 namespace compute {
 
+size_t checked_bytes(size_t numel, DType dtype) {
+    const std::array<size_t, 2> factors{numel, dtype_bytes(dtype)};
+    return checked_mul(factors);
+}
+
 Tensor::Tensor(std::shared_ptr<Buffer> buffer, std::vector<size_t> shape,
-               size_t offset)
-    : _buffer(std::move(buffer)), _shape(shape), _offset(offset) {
-
-    // confirm buffer boundary
-    size_t numel = this->numel();
-
+               DType dtype, size_t offset)
+    : _buffer(std::move(buffer)), _dtype(dtype), _shape(std::move(shape)),
+      _offset(offset) {
     if (!_buffer) {
         throw std::invalid_argument("Null buffer");
     }
-    if (offset > _buffer->size() || numel > _buffer->size() - offset) {
+
+    const size_t bytes = nbytes();
+    const size_t element_bytes = dtype_bytes(_dtype);
+    const size_t capacity = _buffer->size_bytes();
+    // Validate the element offset before converting it to bytes.
+    if (offset > capacity / element_bytes ||
+        bytes > capacity - offset * element_bytes) {
         throw std::invalid_argument("tensor size exceeds buffer boundary");
     }
 
     // compute stride
-    _stride.resize(shape.size());
+    _stride.resize(_shape.size());
     size_t stride_acc = 1;
-    for (size_t i = shape.size(); i-- > 0;) {
+    for (size_t i = _shape.size(); i-- > 0;) {
         _stride[i] = stride_acc;
-        stride_acc *= shape[i];
+        stride_acc *= _shape[i];
     }
 
     _backend = _buffer->kind();
 };
 size_t Tensor::ndim() const noexcept { return this->_shape.size(); }
-DType Tensor::dtype() const { return this->_buffer->dtype(); }
-size_t Tensor::nbytes() const {
-    return this->numel() * dtype_bytes(this->_buffer->dtype());
-}
+DType Tensor::dtype() const { return _dtype; }
+size_t Tensor::nbytes() const { return checked_bytes(numel(), _dtype); }
+size_t Tensor::byte_offset() const { return _offset * dtype_bytes(_dtype); }
 size_t Tensor::numel() const {
     // checked multiplication
     // overflow aware
@@ -103,7 +110,7 @@ Tensor Tensor::reshape(std::vector<size_t> new_shape) const {
             "Reshape must have same number of elements");
     }
     // share the buffer data, ref count +1 in constructor
-    return Tensor(_buffer, new_shape, _offset);
+    return Tensor(_buffer, new_shape, _dtype, _offset);
 }
 Tensor Tensor::permute(std::vector<size_t> dims) const {
     // ensure size match
@@ -172,10 +179,9 @@ Tensor Tensor::narrow(size_t dim, size_t start, size_t length) const {
 }
 Tensor Tensor::empty(Backend &backend, std::vector<size_t> shape, DType dtype) {
     // allocate
-    size_t numel = checked_mul(shape);
-
-    std::unique_ptr<Buffer> buffer = backend.allocate(dtype, numel);
-    Tensor tensor = Tensor(std::move(buffer), std::move(shape));
+    const size_t bytes = checked_bytes(checked_mul(shape), dtype);
+    std::unique_ptr<Buffer> buffer = backend.allocate(bytes);
+    Tensor tensor = Tensor(std::move(buffer), std::move(shape), dtype);
     return tensor;
 }
 
