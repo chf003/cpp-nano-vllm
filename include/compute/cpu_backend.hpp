@@ -53,7 +53,7 @@ class CPUSession : public Session {
   public:
     CPUSession();
 
-    void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) override;
+    void add(const Tensor &a, const Tensor &b, Tensor &out) override;
     std::vector<KernelTiming> collect_kernel_timing() override;
 
   private:

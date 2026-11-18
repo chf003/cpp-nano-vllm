@@ -10,6 +10,8 @@
 
 namespace compute {
 
+class Tensor;
+
 struct KernelTiming {
     std::string name;
     double milliseconds;
@@ -50,7 +52,8 @@ class Session {
   public:
     virtual ~Session() = default;
 
-    virtual void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) {
+    // Requires matching shapes/dtypes and contiguous tensors on this backend.
+    virtual void add(const Tensor &a, const Tensor &b, Tensor &out) {
         throw std::runtime_error("addition is not supported");
     };
     virtual void synchronize() {

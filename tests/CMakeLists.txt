@@ -1,5 +1,6 @@
 # Build the test executable.
 add_executable(test_add test_add.cpp)
+add_test(NAME add_basic COMMAND test_add)
 target_include_directories(test_add PRIVATE
     "${PROJECT_SOURCE_DIR}/include"
 )
@@ -24,10 +25,11 @@ target_include_directories(test_tensor PRIVATE
     )
 # link library
 target_link_libraries(test_tensor PRIVATE
-        GTest::gtest_main tensor_lib)
+        GTest::gtest_main backend)
 target_compile_definitions(test_tensor PRIVATE
             METALLIB_PATH="${METALLIB_PATH}"
         )
 
 include(GoogleTest)
 gtest_discover_tests(test_backend)
+gtest_discover_tests(test_tensor)

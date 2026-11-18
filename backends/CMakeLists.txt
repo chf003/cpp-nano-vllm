@@ -7,6 +7,7 @@ target_compile_features(cpu_backend PUBLIC cxx_std_20)
 target_include_directories(cpu_backend PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
+target_link_libraries(cpu_backend PUBLIC tensor_lib)
 
 
 # --- Metal C++ Runtime Library ---
@@ -40,6 +41,7 @@ target_include_directories(metal_backend PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
 target_link_libraries(metal_backend PUBLIC
+    tensor_lib
     metal_cpp_runtime
 )
 target_compile_definitions(metal_backend PRIVATE

@@ -65,7 +65,7 @@ class MetalSession : public Session {
   public:
     MetalSession(MetalBackend &backend);
     void synchronize() override;
-    void add(const Buffer &a, const Buffer &b, Buffer &out, size_t N) override;
+    void add(const Tensor &a, const Tensor &b, Tensor &out) override;
     void track_command(std::string name, MTL::CommandBuffer *cmd);
     std::vector<KernelTiming> collect_kernel_timing() override;
 

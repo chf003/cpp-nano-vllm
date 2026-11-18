@@ -1,19 +1,33 @@
 #include "compute/metal_kernels.hpp"
 #include "compute/backend.hpp"
 #include "compute/metal_backend.hpp"
+#include "compute/tensor.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <limits>
 
 namespace compute {
 
-void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
-                       size_t N) {
-    // confirm length match
+void MetalSession::add(const Tensor &a, const Tensor &b, Tensor &out) {
+    if (a.backend() != BackendKind::Metal ||
+        b.backend() != BackendKind::Metal ||
+        out.backend() != BackendKind::Metal) {
+        throw std::invalid_argument("Addition requires Metal tensors");
+    }
     // check dtype match
-    if (a.dtype() != b.dtype()) {
+    if (a.dtype() != b.dtype() || a.dtype() != out.dtype()) {
         throw std::invalid_argument("Mismatched DType");
     }
 
-    if (a.size() != b.size() || a.size() != out.size() || a.size() != N) {
-        throw std::invalid_argument("Mismatched length");
+    if (a.shape() != b.shape() || a.shape() != out.shape()) {
+        throw std::invalid_argument("Mismatched shape");
+    }
+    if (!a.is_continuous() || !b.is_continuous() || !out.is_continuous()) {
+        throw std::invalid_argument("Addition requires continuous tensors");
+    }
+    const auto length = a.numel();
+    if (length > std::numeric_limits<std::uint32_t>::max()) {
+        throw std::overflow_error("array size out of limit");
     }
 
     auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
@@ -24,15 +38,13 @@ void MetalSession::add(const Buffer &a, const Buffer &b, Buffer &out,
     auto &pipeline = this->_backend.get_pipeline(kernel_name);
     encoder->setComputePipelineState(&pipeline);
 
-    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(a).data(), 0, 0);
-    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(b).data(), 0, 1);
-    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(out).data(), 0,
-                       2);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(a.data()).data(),
+                       a.byte_offset(), 0);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(b.data()).data(),
+                       b.byte_offset(), 1);
+    encoder->setBuffer(&cast_as_subclass<Buffer, MetalBuffer>(out.data()).data(),
+                       out.byte_offset(), 2);
 
-    const auto length = N;
-    if (length > std::numeric_limits<std::uint32_t>::max()) {
-        throw std::overflow_error("array size out of limit");
-    }
     const auto length_u32 = static_cast<std::uint32_t>(length);
     encoder->setBytes(&length_u32, sizeof(uint32_t), 3);
 

@@ -1,5 +1,7 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
+#include "compute/tensor.hpp"
+#include <array>
 #include "gtest/gtest.h"
 #include <bit>
 #include <cstddef>
@@ -81,24 +83,25 @@ TEST(CPUKernelTest, Float32Addition) {
     auto backend = compute::CPUBackend();
     auto session = backend.create_session();
 
-    // create f32 buffer
-    auto a = compute::CPUBuffer(compute::DType::Float32, 16);
-    auto b = compute::CPUBuffer(compute::DType::Float32, 16);
-    auto out = compute::CPUBuffer(compute::DType::Float32, 16);
+    // create f32 tensors
+    auto a = compute::Tensor::empty(backend, {16}, compute::DType::Float32);
+    auto b = compute::Tensor::empty(backend, {16}, compute::DType::Float32);
+    auto out = compute::Tensor::empty(backend, {16}, compute::DType::Float32);
     // set data
     const std::vector<float> a_data{1, 2,  3,  4,  5,  6,  7,  8,
                                     9, 10, 11, 12, 13, 14, 15, 16};
-    a.upload(std::as_bytes(std::span{a_data}));
+    a.upload<compute::DType::Float32>(a_data);
 
     const std::vector<float> b_data{1, 2,  3,  4,  5,  6,  7,  8,
                                     9, 10, 11, 12, 13, 14, 15, 16};
-    b.upload(std::as_bytes(std::span{b_data}));
+    b.upload<compute::DType::Float32>(b_data);
 
-    session->add(a, b, out, a.size());
+    session->add(a, b, out);
     // check output
-    const auto out_span = out.as_span<compute::DType::Float32>();
+    std::vector<float> out_data(16);
+    out.download<compute::DType::Float32>(out_data);
     for (size_t i = 0; i < 16; i++) {
-        EXPECT_EQ(out_span[i], 2 * (i + 1));
+        EXPECT_EQ(out_data[i], 2 * (i + 1));
     }
 }
 
@@ -106,24 +109,25 @@ TEST(CPUKernelTest, Int32Addition) {
     auto backend = compute::CPUBackend();
     auto session = backend.create_session();
 
-    // create int32 buffer
-    auto a = compute::CPUBuffer(compute::DType::Int32, 16);
-    auto b = compute::CPUBuffer(compute::DType::Int32, 16);
-    auto out = compute::CPUBuffer(compute::DType::Int32, 16);
+    // create int32 tensors
+    auto a = compute::Tensor::empty(backend, {16}, compute::DType::Int32);
+    auto b = compute::Tensor::empty(backend, {16}, compute::DType::Int32);
+    auto out = compute::Tensor::empty(backend, {16}, compute::DType::Int32);
     // set data
     const std::vector<int32_t> a_data{1, 2,  3,  4,  5,  6,  7,  8,
                                       9, 10, 11, 12, 13, 14, 15, 16};
-    a.upload(std::as_bytes(std::span{a_data}));
+    a.upload<compute::DType::Int32>(a_data);
 
     const std::vector<int32_t> b_data{1, 2,  3,  4,  5,  6,  7,  8,
                                       9, 10, 11, 12, 13, 14, 15, 16};
-    b.upload(std::as_bytes(std::span{b_data}));
+    b.upload<compute::DType::Int32>(b_data);
 
-    session->add(a, b, out, a.size());
+    session->add(a, b, out);
     // check output
-    const auto out_span = out.as_span<compute::DType::Int32>();
+    std::vector<int32_t> out_data(16);
+    out.download<compute::DType::Int32>(out_data);
     for (size_t i = 0; i < 16; i++) {
-        EXPECT_EQ(out_span[i], 2 * (static_cast<int32_t>(i) + 1));
+        EXPECT_EQ(out_data[i], 2 * (static_cast<int32_t>(i) + 1));
     }
 }
 
@@ -131,29 +135,31 @@ TEST(CPUKernelTest, Uint8Addition) {
     auto backend = compute::CPUBackend();
     auto session = backend.create_session();
 
-    // create uint8 buffer
-    auto a = compute::CPUBuffer(compute::DType::Uint8, 16);
-    auto b = compute::CPUBuffer(compute::DType::Uint8, 16);
-    auto out = compute::CPUBuffer(compute::DType::Uint8, 16);
+    // create uint8 tensors
+    auto a = compute::Tensor::empty(backend, {16}, compute::DType::Uint8);
+    auto b = compute::Tensor::empty(backend, {16}, compute::DType::Uint8);
+    auto out = compute::Tensor::empty(backend, {16}, compute::DType::Uint8);
     // set data
     const std::vector<uint8_t> a_data{1, 2,  3,  4,  5,  6,  7,  8,
                                       9, 10, 11, 12, 13, 14, 15, 16};
-    a.upload(std::as_bytes(std::span{a_data}));
+    a.upload<compute::DType::Uint8>(a_data);
 
     const std::vector<uint8_t> b_data{1, 2,  3,  4,  5,  6,  7,  8,
                                       9, 10, 11, 12, 13, 14, 15, 16};
-    b.upload(std::as_bytes(std::span{b_data}));
+    b.upload<compute::DType::Uint8>(b_data);
 
-    session->add(a, b, out, a.size());
+    session->add(a, b, out);
     // check output
-    const auto out_span = out.as_span<compute::DType::Uint8>();
+    std::vector<uint8_t> out_data(16);
+    out.download<compute::DType::Uint8>(out_data);
     for (size_t i = 0; i < 16; i++) {
-        EXPECT_EQ(out_span[i], 2 * (static_cast<uint8_t>(i) + 1));
+        EXPECT_EQ(out_data[i], 2 * (static_cast<uint8_t>(i) + 1));
     }
 
     // check overflow
-    auto a_span = a.as_span<compute::DType::Uint8>();
-    a_span[0] = std::numeric_limits<uint8_t>::max();
-    session->add(a, b, out, a.size());
-    EXPECT_EQ(out_span[0], 0);
+    const std::array<uint8_t, 1> update{std::numeric_limits<uint8_t>::max()};
+    a.upload<compute::DType::Uint8>(update);
+    session->add(a, b, out);
+    out.download<compute::DType::Uint8>(out_data);
+    EXPECT_EQ(out_data[0], 0);
 }

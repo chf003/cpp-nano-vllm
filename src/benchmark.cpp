@@ -2,6 +2,7 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
+#include "compute/tensor.hpp"
 #include <Metal/Metal.hpp>
 #include <cstddef>
 #include <iostream>
@@ -26,27 +27,31 @@ void add_benchmark(const std::size_t N = 102400) {
 
     // cpu add
     auto cpu_backend = compute::CPUBackend();
-    auto a_buffer_cpu = cpu_backend.allocate(compute::DType::Float32, N);
-    auto b_buffer_cpu = cpu_backend.allocate(compute::DType::Float32, N);
-    auto out_buffer_cpu = cpu_backend.allocate(compute::DType::Float32, N);
-    a_buffer_cpu->upload(std::as_bytes(std::span{avec_f32}));
-    b_buffer_cpu->upload(std::as_bytes(std::span{bvec_f32}));
+    auto a_cpu =
+        compute::Tensor::empty(cpu_backend, {N}, compute::DType::Float32);
+    auto b_cpu =
+        compute::Tensor::empty(cpu_backend, {N}, compute::DType::Float32);
+    auto out_cpu =
+        compute::Tensor::empty(cpu_backend, {N}, compute::DType::Float32);
+    a_cpu.upload<compute::DType::Float32>(avec_f32);
+    b_cpu.upload<compute::DType::Float32>(bvec_f32);
     auto cpu_session = cpu_backend.create_session();
-    cpu_session->add(*a_buffer_cpu.get(), *b_buffer_cpu.get(),
-                     *out_buffer_cpu.get(), N);
+    cpu_session->add(a_cpu, b_cpu, out_cpu);
     auto cpu_timings = cpu_session->collect_kernel_timing();
     print_formatted_timings(cpu_timings, "CPU Add Vec F32");
 
     auto metal_backend =
         compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
-    auto a_buffer_metal = metal_backend.allocate(compute::DType::Float32, N);
-    auto b_buffer_metal = metal_backend.allocate(compute::DType::Float32, N);
-    auto out_buffer_metal = metal_backend.allocate(compute::DType::Float32, N);
-    a_buffer_metal->upload(std::as_bytes(std::span{avec_f32}));
-    b_buffer_metal->upload(std::as_bytes(std::span{bvec_f32}));
+    auto a_metal =
+        compute::Tensor::empty(metal_backend, {N}, compute::DType::Float32);
+    auto b_metal =
+        compute::Tensor::empty(metal_backend, {N}, compute::DType::Float32);
+    auto out_metal =
+        compute::Tensor::empty(metal_backend, {N}, compute::DType::Float32);
+    a_metal.upload<compute::DType::Float32>(avec_f32);
+    b_metal.upload<compute::DType::Float32>(bvec_f32);
     auto metal_session = metal_backend.create_session();
-    metal_session->add(*a_buffer_metal.get(), *b_buffer_metal.get(),
-                       *out_buffer_metal.get(), N);
+    metal_session->add(a_metal, b_metal, out_metal);
     metal_session->synchronize();
     auto metal_timings = metal_session->collect_kernel_timing();
     print_formatted_timings(metal_timings, "Metal Add Vec F32");
