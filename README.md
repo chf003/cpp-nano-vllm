@@ -2,6 +2,7 @@
 
 This project is a C++ implementation of a lightweight inference engine for LLMs, v1 supporting following features:
 - [x] support cpu, metal backend
+- [x] Basic Tensor Implementation (reshape, permute, etc), Buffer provides raw bytes management, while tensor provides type, shape, and strides interpretation.
 - [] gpu memory allocation at startup, and divide into block tables
 - [] Virtual KV block table in cpu side
 - [] Scheduler handling request scheduling

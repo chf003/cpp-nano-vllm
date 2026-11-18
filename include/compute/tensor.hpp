@@ -1,4 +1,4 @@
-
+#pragma once
 #include "compute/backend.hpp"
 #include "compute/dtype.hpp"
 #include <cstddef>
@@ -49,6 +49,12 @@ class Tensor {
     }
     template <DType T>
     void upload(std::span<const dtype_t<T>> src, size_t offset = 0) {
+        // non-continuous not supported for now
+        // TODO: add continuous support, likely stride aware memory copy
+        if (!is_continuous()) {
+            throw std::runtime_error(
+                "non-continuous tensor upload is not supported");
+        }
         // check dtype match
         if (_buffer->dtype() != T) {
             throw std::invalid_argument("Data type mismatch");
@@ -66,6 +72,12 @@ class Tensor {
     }
     template <DType T>
     void download(std::span<dtype_t<T>> dst, size_t offset = 0) const {
+        // non-continuous not supported for now
+        // TODO: add continuous support, likely stride aware memory copy
+        if (!is_continuous()) {
+            throw std::runtime_error(
+                "non-continuous tensor download is not supported");
+        }
         // check dtype match
         if (_buffer->dtype() != T) {
             throw std::invalid_argument("Data type mismatch");
@@ -92,5 +104,7 @@ class Tensor {
     std::vector<size_t> _stride;
     BackendKind _backend;
 };
+
+size_t checked_mul(std::span<const size_t> shape);
 
 } // namespace compute

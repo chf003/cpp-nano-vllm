@@ -3,9 +3,8 @@
 #include "compute/dtype.hpp"
 #include <cstddef>
 #include <cstring>
-#include <functional>
+#include <mach/policy.h>
 #include <memory>
-#include <numeric>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -17,10 +16,7 @@ Tensor::Tensor(std::shared_ptr<Buffer> buffer, std::vector<size_t> shape,
     : _buffer(std::move(buffer)), _shape(shape), _offset(offset) {
 
     // confirm buffer boundary
-    size_t numel = 1;
-    for (size_t &dim : shape) {
-        numel *= dim;
-    }
+    size_t numel = this->numel();
 
     if (!_buffer) {
         throw std::invalid_argument("Null buffer");
@@ -45,14 +41,18 @@ size_t Tensor::nbytes() const {
     return this->numel() * dtype_bytes(this->_buffer->dtype());
 }
 size_t Tensor::numel() const {
-    size_t numel = 1;
-    for (const size_t &dim : _shape) {
-        numel *= dim;
-    }
-    return numel;
+    // checked multiplication
+    // overflow aware
+    return checked_mul(_shape);
 }
 BackendKind Tensor::backend() const noexcept { return _backend; }
-size_t Tensor::size(size_t dim) const { return this->_shape[dim]; }
+size_t Tensor::size(size_t dim) const {
+    // ensure dim in bound
+    if (dim >= _shape.size()) {
+        throw std::out_of_range("Dimension out of tensor bound");
+    }
+    return this->_shape[dim];
+}
 const std::vector<size_t> &Tensor::shape() const noexcept {
     return this->_shape;
 }
@@ -97,8 +97,7 @@ Tensor Tensor::reshape(std::vector<size_t> new_shape) const {
             "Only continuous tensor is supported for reshape");
     }
     // ensure size match, continuous
-    size_t new_numel = std::accumulate(new_shape.begin(), new_shape.end(),
-                                       size_t{1}, std::multiplies<size_t>());
+    size_t new_numel = checked_mul(new_shape);
     if (new_numel != numel()) {
         throw std::invalid_argument(
             "Reshape must have same number of elements");
@@ -115,7 +114,7 @@ Tensor Tensor::permute(std::vector<size_t> dims) const {
     // ensure dims is a valid permutation
     std::vector<bool> seen = std::vector<bool>(_shape.size(), false);
     for (size_t &val : dims) {
-        if (val > _shape.size() || seen[val]) {
+        if (val >= _shape.size() || seen[val]) {
             throw std::invalid_argument("Permutation dims invalid");
         }
         seen[val] = true;
@@ -156,7 +155,10 @@ Tensor Tensor::narrow(size_t dim, size_t start, size_t length) const {
     if (dim >= _shape.size()) {
         throw std::out_of_range("Dimension exceed tensor limit");
     }
-    if (start >= _shape[dim] || length > _shape[dim] - start + 1) {
+    if (length == 0) {
+        throw std::invalid_argument("Length must larger than 0");
+    }
+    if (start >= _shape[dim] || length > _shape[dim] - start) {
         throw std::out_of_range("Slice exceed tensor shape limit");
     }
 
@@ -170,10 +172,7 @@ Tensor Tensor::narrow(size_t dim, size_t start, size_t length) const {
 }
 Tensor Tensor::empty(Backend &backend, std::vector<size_t> shape, DType dtype) {
     // allocate
-    size_t numel = 1;
-    for (size_t &val : shape) {
-        numel *= val;
-    }
+    size_t numel = checked_mul(shape);
 
     std::unique_ptr<Buffer> buffer = backend.allocate(dtype, numel);
     Tensor tensor = Tensor(std::move(buffer), std::move(shape));
@@ -186,5 +185,20 @@ void Tensor::to_device(BackendKind kind, Backend &backend) {
     // to device should call buffer.copy_from(),
     // which call cuda/metal memcpy api instead of direct memcpy
     throw std::runtime_error("Unimplemented");
+}
+
+size_t checked_mul(std::span<const size_t> shape) {
+    size_t numel = 1;
+    for (const size_t &dim : shape) {
+        size_t result;
+        if (dim == 0) {
+            throw std::invalid_argument("Zero dimension not allowed");
+        }
+        if (__builtin_mul_overflow(numel, dim, &result)) {
+            throw std::overflow_error("Tensor numel overflow");
+        }
+        numel = result;
+    }
+    return numel;
 }
 } // namespace compute
