@@ -25,6 +25,7 @@ class CPUBackend : public Backend {
 
     std::unique_ptr<Buffer> allocate(size_t byte_size) override;
     std::unique_ptr<Session> create_session() override;
+    MemoryInfo memory_info() const override;
 };
 
 class CPUBuffer : public Buffer {

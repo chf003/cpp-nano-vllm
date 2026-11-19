@@ -8,6 +8,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # --- External Dependencies ---
 include(FetchContent)
 
+# --- yaml-cpp ---
+FetchContent_Declare(
+  yaml-cpp
+  GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
+  GIT_TAG yaml-cpp-0.9.0
+)
+FetchContent_MakeAvailable(yaml-cpp)
+
+
 
 # --- Add Subdirectories ---
 add_subdirectory(backends/metal/kernels)

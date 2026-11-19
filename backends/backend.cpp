@@ -1,4 +1,5 @@
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/metal_backend.hpp"
 #include <filesystem>
@@ -8,8 +9,8 @@
 
 namespace compute {
 
-std::unique_ptr<Backend> create_backend(BackendKind kind) {
-    // TODO: pass in backend configs
+std::unique_ptr<Backend> create_backend(BackendSpec backend_spec) {
+    BackendKind kind = backend_spec.kind;
     switch (kind) {
     case compute::BackendKind::CPU:
         return std::make_unique<CPUBackend>();

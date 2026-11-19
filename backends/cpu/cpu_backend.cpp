@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -91,6 +92,16 @@ std::unique_ptr<Buffer> CPUBackend::allocate(size_t byte_size) {
 }
 std::unique_ptr<Session> CPUBackend::create_session() {
     return std::make_unique<CPUSession>();
+}
+MemoryInfo CPUBackend::memory_info() const {
+    // TODO: replace with backend config
+    // cpu use predefined hard limit
+    // Buffer default to 1 GB, Total working size default to 16GB
+    // replace with config
+    size_t max_buffer_bytes = 1024 * 1024 * 1024;
+    size_t recommended_working_size_bytes = size_t{16} * 1024 * 1024 * 1024;
+    return MemoryInfo{max_buffer_bytes, std::nullopt,
+                      recommended_working_size_bytes};
 }
 
 } // namespace compute

@@ -56,7 +56,7 @@ target_include_directories(backend PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
 target_link_libraries(backend PUBLIC
-    cpu_backend metal_backend
+    cpu_backend metal_backend yaml_utils
 )
 target_compile_definitions(backend PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"

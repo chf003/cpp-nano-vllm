@@ -5,3 +5,20 @@ target_compile_features(tensor_lib PUBLIC cxx_std_20)
 target_include_directories(tensor_lib PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
+
+add_library(kv_cache_lib STATIC
+    kv_cache.cpp
+)
+target_compile_features(kv_cache_lib PUBLIC cxx_std_20)
+target_include_directories(kv_cache_lib PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(kv_cache_lib PUBLIC tensor_lib yaml_utils)
+
+
+add_library(yaml_utils STATIC yaml.cpp)
+target_compile_features(yaml_utils PUBLIC cxx_std_20)
+target_include_directories(yaml_utils PUBLIC
+        "${PROJECT_SOURCE_DIR}/include"
+    )
+target_link_libraries(yaml_utils PUBLIC yaml-cpp::yaml-cpp)

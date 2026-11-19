@@ -38,6 +38,18 @@ inline std::string_view dtype_name(DType dtype) {
     throw std::invalid_argument("Unknown DType");
 };
 
+inline DType dtype_from_string(std::string_view dtype) {
+    if (dtype == "f32") {
+        return DType::Float32;
+    } else if (dtype == "i32") {
+        return DType::Int32;
+    } else if (dtype == "u8") {
+        return DType::Uint8;
+    } else {
+        throw std::invalid_argument("Invalid data type");
+    }
+}
+
 template <DType T> struct DTypeMap;
 
 template <> struct DTypeMap<DType::Float32> {

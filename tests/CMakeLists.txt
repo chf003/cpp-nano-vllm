@@ -30,6 +30,39 @@ target_compile_definitions(test_tensor PRIVATE
             METALLIB_PATH="${METALLIB_PATH}"
         )
 
+
+add_executable(test_kv kv_cache/test_kvcache.cpp)
+
+target_include_directories(test_kv PRIVATE
+        "${PROJECT_SOURCE_DIR}/include"
+    )
+# link library
+target_link_libraries(test_kv PRIVATE
+        GTest::gtest_main backend kv_cache_lib)
+target_compile_definitions(test_kv PRIVATE
+            METALLIB_PATH="${METALLIB_PATH}"
+        )
+
+
+add_executable(test_yaml engine/test_yaml.cpp)
+target_include_directories(test_yaml PRIVATE
+                "${PROJECT_SOURCE_DIR}/include"
+            )
+# link library
+target_link_libraries(test_yaml PRIVATE
+                GTest::gtest_main yaml_utils)
+target_compile_definitions(test_yaml PRIVATE
+    TEST_CONFIG_PATH="${CMAKE_CURRENT_BINARY_DIR}/configs/config_base.yaml")
+
+# copy config file to build directory
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/configs/config_base.yaml"
+"${CMAKE_CURRENT_BINARY_DIR}/configs/config_base.yaml" COPYONLY)
+
+
+
+
 include(GoogleTest)
 gtest_discover_tests(test_backend)
 gtest_discover_tests(test_tensor)
+gtest_discover_tests(test_kv)
+gtest_discover_tests(test_yaml)

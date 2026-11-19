@@ -1,0 +1,20 @@
+engine:
+  kv_cache_memory_utilization: 0.8
+
+  kv_cache:
+    num_layers: 2
+    tokens_per_block: 2
+    num_kv_heads: 3
+    head_dim: 4
+    dtype: f32
+
+  backend:
+    kind: METAL
+    # 16GB
+    recommended_working_size_bytes: 17179869184
+    # 1GB
+    max_buffer_bytes: 1073741824
+
+  model:
+    # 1GB
+    model_weight_bytes: 1073741824

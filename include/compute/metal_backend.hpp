@@ -1,4 +1,5 @@
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
@@ -27,6 +28,7 @@ class MetalBackend : public Backend {
     std::unique_ptr<Buffer> allocate(size_t byte_size) override;
     std::unique_ptr<Session> create_session() override;
     MTL::ComputePipelineState &get_pipeline(const std::string kernel_name);
+    MemoryInfo memory_info() const override;
 
     MTL::Device &device() const noexcept { return *this->_device.get(); }
 

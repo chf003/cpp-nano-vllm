@@ -199,5 +199,14 @@ std::unique_ptr<Buffer> MetalBackend::allocate(size_t byte_size) {
 std::unique_ptr<Session> MetalBackend::create_session() {
     return std::make_unique<MetalSession>(*this);
 }
+MemoryInfo MetalBackend::memory_info() const {
+    // TODO: min(config, _device_max)
+    size_t max_buffer_bytes = _device->maxBufferLength();
+    size_t recommended_working_size_bytes =
+        _device->recommendedMaxWorkingSetSize();
+    size_t current_allocated_bytes = _device->currentAllocatedSize();
+    return MemoryInfo{max_buffer_bytes, current_allocated_bytes,
+                      recommended_working_size_bytes};
+}
 
 } // namespace compute

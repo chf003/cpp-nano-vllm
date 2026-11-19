@@ -1,7 +1,9 @@
 #pragma once
 
+#include "compute/backend_spec.hpp"
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -17,6 +19,12 @@ struct KernelTiming {
     double milliseconds;
 };
 
+struct MemoryInfo {
+    size_t max_buffer_bytes;
+    std::optional<size_t> current_allocated_bytes;
+    std::optional<size_t> recommended_working_set_bytes;
+};
+
 enum class BackendKind {
     Metal,
     CPU,
@@ -30,6 +38,17 @@ inline std::string_view backend_name(BackendKind kind) {
         return "metal";
     }
     throw std::invalid_argument("Backend not supported");
+}
+
+inline BackendKind backend_kind_from_string(std::string_view kind) {
+    // suppose kind is in lower case
+    if (kind == "cpu") {
+        return BackendKind::CPU;
+    } else if (kind == "metal") {
+        return BackendKind::Metal;
+    } else {
+        throw std::invalid_argument("backend kind not supported");
+    }
 }
 
 // Backend-owned raw byte storage.
@@ -71,9 +90,10 @@ class Backend {
     virtual BackendKind kind() const noexcept = 0;
     virtual std::unique_ptr<Buffer> allocate(size_t byte_size) = 0;
     virtual std::unique_ptr<Session> create_session() = 0;
+    virtual MemoryInfo memory_info() const = 0;
 };
 
-std::unique_ptr<Backend> create_backend(BackendKind kind);
+std::unique_ptr<Backend> create_backend(BackendSpec backend_spec);
 
 template <typename Base, typename Subclass>
 const Subclass &cast_as_subclass(const Base &base);
