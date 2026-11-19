@@ -59,11 +59,16 @@ class Session {
 
 class Backend {
   public:
+    Backend(BackendSpec backend_spec) : _backend_spec(backend_spec) {}
     virtual ~Backend() = default;
     virtual BackendKind kind() const noexcept = 0;
     virtual std::unique_ptr<Buffer> allocate(size_t byte_size) = 0;
     virtual std::unique_ptr<Session> create_session() = 0;
     virtual MemoryInfo memory_info() const = 0;
+    const BackendSpec &spec() const noexcept { return _backend_spec; }
+
+  protected:
+    BackendSpec _backend_spec;
 };
 
 std::unique_ptr<Backend> create_backend(BackendSpec backend_spec);

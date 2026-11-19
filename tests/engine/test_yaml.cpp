@@ -15,7 +15,8 @@ TEST(Config, LoadYamlConfig) {
                     config["kv_cache_memory_utilization"].as<float>());
 
     const auto kv_cache = config["kv_cache"];
-    EXPECT_EQ(spec.kv_cache_spec.num_layers, kv_cache["num_layers"].as<size_t>());
+    EXPECT_EQ(spec.kv_cache_spec.num_layers,
+              kv_cache["num_layers"].as<size_t>());
     EXPECT_EQ(spec.kv_cache_spec.tokens_per_block,
               kv_cache["tokens_per_block"].as<size_t>());
     EXPECT_EQ(spec.kv_cache_spec.num_kv_heads,

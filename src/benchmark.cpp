@@ -1,4 +1,5 @@
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
@@ -26,7 +27,7 @@ void add_benchmark(const std::size_t N = 102400) {
     std::vector<float> bvec_f32(N, 2.0f);
 
     // cpu add
-    auto cpu_backend = compute::CPUBackend();
+    auto cpu_backend = compute::CPUBackend(compute::BackendSpec{});
     auto a_cpu =
         compute::Tensor::empty(cpu_backend, {N}, compute::DType::Float32);
     auto b_cpu =
@@ -40,8 +41,8 @@ void add_benchmark(const std::size_t N = 102400) {
     auto cpu_timings = cpu_session->collect_kernel_timing();
     print_formatted_timings(cpu_timings, "CPU Add Vec F32");
 
-    auto metal_backend =
-        compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto metal_backend = compute::MetalBackend(
+        compute::BackendSpec{.kind = compute::BackendKind::Metal});
     auto a_metal =
         compute::Tensor::empty(metal_backend, {N}, compute::DType::Float32);
     auto b_metal =

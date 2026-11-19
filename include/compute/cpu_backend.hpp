@@ -20,7 +20,7 @@ struct CPUKernelTiming {
 
 class CPUBackend : public Backend {
   public:
-    CPUBackend();
+    CPUBackend(BackendSpec backend_spec);
 
     BackendKind kind() const noexcept override { return BackendKind::CPU; };
 

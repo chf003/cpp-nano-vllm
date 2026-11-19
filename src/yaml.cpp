@@ -87,6 +87,11 @@ BackendSpec BackendSpec::from_yaml(const YAML::Node &node) {
         spec.max_buffer_bytes = positive_size(node, "max_buffer_bytes");
     }
 
+    const auto path = node["metallib_path"];
+    if (path && !path.IsNull()) {
+        spec.metallib_path = std::filesystem::path{path.as<std::string>()};
+    }
+
     return spec;
 }
 } // namespace compute

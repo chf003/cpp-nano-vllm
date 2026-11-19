@@ -1,4 +1,5 @@
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
@@ -17,7 +18,7 @@
 
 TEST(TensorTest, InitializationCPU) {
     // cpu buffer
-    auto backend = compute::CPUBackend();
+    auto backend = compute::CPUBackend(compute::BackendSpec{});
     auto buffer = backend.allocate(16 * sizeof(float));
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
     auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{2, 2, 4},
@@ -33,7 +34,10 @@ TEST(TensorTest, InitializationCPU) {
 
 TEST(TensorTest, InitializationMetal) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
     std::shared_ptr<compute::Buffer> shared_buffer = std::move(buffer);
     auto tensor = compute::Tensor(shared_buffer, std::vector<size_t>{4, 4},
@@ -49,7 +53,10 @@ TEST(TensorTest, InitializationMetal) {
 
 TEST(TensorTest, Index) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -78,7 +85,10 @@ TEST(TensorTest, Index) {
 
 TEST(TensorTest, Reshape) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -104,7 +114,10 @@ TEST(TensorTest, Reshape) {
 
 TEST(TensorTest, Permute) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -134,7 +147,10 @@ TEST(TensorTest, Permute) {
 
 TEST(TensorTest, Select) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -161,7 +177,10 @@ TEST(TensorTest, Select) {
 
 TEST(TensorTest, Narrow) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -188,7 +207,10 @@ TEST(TensorTest, Narrow) {
 }
 
 TEST(TensorTest, Empty) {
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto shape = std::vector<size_t>{2, 2, 4};
     auto tensor = compute::Tensor::empty(backend, std::move(shape),
                                          compute::DType::Float32);
@@ -201,7 +223,10 @@ TEST(TensorTest, Empty) {
 }
 
 TEST(TensorTest, u8) {
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto shape = std::vector<size_t>{2, 2, 4};
     auto tensor = compute::Tensor::empty(backend, std::move(shape),
                                          compute::DType::Uint8);
@@ -221,7 +246,10 @@ TEST(TensorTest, u8) {
 
 TEST(TensorTest, upload) {
     // metal buffer
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16 * sizeof(float));
 
     std::vector<float> vec(16);
@@ -242,7 +270,7 @@ TEST(TensorTest, upload) {
 }
 
 TEST(TensorTest, PartialUploadHonorsTensorOffset) {
-    compute::CPUBackend backend;
+    compute::CPUBackend backend{compute::BackendSpec{}};
     std::shared_ptr<compute::Buffer> buffer =
         backend.allocate(8 * sizeof(float));
     const std::array<float, 8> initial{1, 2, 3, 4, 5, 6, 7, 8};
@@ -259,7 +287,7 @@ TEST(TensorTest, PartialUploadHonorsTensorOffset) {
 }
 
 TEST(TensorTest, UploadChecksTensorBounds) {
-    compute::CPUBackend backend;
+    compute::CPUBackend backend{compute::BackendSpec{}};
     std::shared_ptr<compute::Buffer> buffer =
         backend.allocate(8 * sizeof(float));
     compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
@@ -277,7 +305,10 @@ TEST(TensorTest, UploadChecksTensorBounds) {
 }
 
 TEST(TensorTest, Download) {
-    compute::MetalBackend backend(std::filesystem::path{METALLIB_PATH});
+    compute::MetalBackend backend{compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    }};
     auto tensor = compute::Tensor::empty(backend, {4}, compute::DType::Float32);
     const std::array<float, 4> initial{1, 2, 3, 4};
     tensor.data().upload(std::as_bytes(std::span{initial}));
@@ -288,7 +319,7 @@ TEST(TensorTest, Download) {
 }
 
 TEST(TensorTest, PartialDownloadHonorsTensorOffset) {
-    compute::CPUBackend backend;
+    compute::CPUBackend backend{compute::BackendSpec{}};
     std::shared_ptr<compute::Buffer> buffer =
         backend.allocate(8 * sizeof(float));
     const std::array<float, 8> initial{1, 2, 3, 4, 5, 6, 7, 8};
@@ -302,7 +333,7 @@ TEST(TensorTest, PartialDownloadHonorsTensorOffset) {
 }
 
 TEST(TensorTest, DownloadChecksTensorBounds) {
-    compute::CPUBackend backend;
+    compute::CPUBackend backend{compute::BackendSpec{}};
     std::shared_ptr<compute::Buffer> buffer =
         backend.allocate(8 * sizeof(float));
     const compute::Tensor tensor(buffer, {4}, compute::DType::Float32, 2);
@@ -320,7 +351,10 @@ TEST(TensorTest, DownloadChecksTensorBounds) {
 }
 
 TEST(TensorTest, as_span) {
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto buffer = backend.allocate(16);
     auto tensor =
         compute::Tensor(std::move(buffer), {4}, compute::DType::Uint8, 3);

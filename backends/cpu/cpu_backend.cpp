@@ -1,5 +1,6 @@
 #include "compute/cpu_backend.hpp"
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_kernels.hpp"
 #include <chrono>
 #include <cstddef>
@@ -86,7 +87,7 @@ std::vector<KernelTiming> CPUSession::collect_kernel_timing() {
 }
 
 // Backend
-CPUBackend::CPUBackend() {}
+CPUBackend::CPUBackend(BackendSpec backend_spec) : Backend(backend_spec) {}
 std::unique_ptr<Buffer> CPUBackend::allocate(size_t byte_size) {
     return std::make_unique<CPUBuffer>(byte_size);
 }
@@ -98,10 +99,8 @@ MemoryInfo CPUBackend::memory_info() const {
     // cpu use predefined hard limit
     // Buffer default to 1 GB, Total working size default to 16GB
     // replace with config
-    size_t max_buffer_bytes = 1024 * 1024 * 1024;
-    size_t recommended_working_size_bytes = size_t{16} * 1024 * 1024 * 1024;
-    return MemoryInfo{max_buffer_bytes, std::nullopt,
-                      recommended_working_size_bytes};
+    return MemoryInfo{_backend_spec.max_buffer_bytes, std::nullopt,
+                      _backend_spec.recommended_working_size_bytes};
 }
 
 } // namespace compute

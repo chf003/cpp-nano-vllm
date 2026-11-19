@@ -1,3 +1,4 @@
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "kv_cache/kv_cache.hpp"
 #include "gtest/gtest.h"
@@ -11,7 +12,7 @@ namespace {
 
 class KVCacheStorageTest : public ::testing::Test {
   protected:
-    compute::CPUBackend backend;
+    compute::CPUBackend backend{compute::BackendSpec{}};
     kv_cache::KVCacheSpec spec{2, 2, 3, 4, compute::DType::Float32};
     kv_cache::KVCacheStorage storage{spec, backend, 3};
 };
@@ -95,16 +96,14 @@ TEST_F(KVCacheStorageTest, RejectsInvalidLayer) {
     EXPECT_THROW(storage.get_layer(invalid_layer), std::out_of_range);
     EXPECT_THROW(storage.get_block(invalid_layer, 0), std::out_of_range);
     EXPECT_THROW(storage.get_key_block(invalid_layer, 0), std::out_of_range);
-    EXPECT_THROW(storage.get_value_block(invalid_layer, 0),
-                 std::out_of_range);
+    EXPECT_THROW(storage.get_value_block(invalid_layer, 0), std::out_of_range);
 }
 
 TEST_F(KVCacheStorageTest, RejectsInvalidBlock) {
     const size_t invalid_block = storage.num_blocks();
     EXPECT_THROW(storage.get_block(0, invalid_block), std::out_of_range);
     EXPECT_THROW(storage.get_key_block(0, invalid_block), std::out_of_range);
-    EXPECT_THROW(storage.get_value_block(0, invalid_block),
-                 std::out_of_range);
+    EXPECT_THROW(storage.get_value_block(0, invalid_block), std::out_of_range);
 }
 
 } // namespace

@@ -1,10 +1,12 @@
 #include "compute/metal_backend.hpp"
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Foundation/NSString.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
 #include <Metal/MTLComputePipeline.hpp>
 #include <Metal/MTLDevice.hpp>
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
@@ -129,7 +131,7 @@ std::vector<KernelTiming> MetalSession::collect_kernel_timing() {
 }
 
 /** MetalBackend Implementation */
-MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
+MetalBackend::MetalBackend(BackendSpec backend_spec) : Backend(backend_spec) {
     // TODO: pass in device configs
     // TODO: add logging info, e.g. initialized device
     // device->name()->utf8String()
@@ -144,12 +146,16 @@ MetalBackend::MetalBackend(const std::filesystem::path &metal_path) {
     NS::Error *error = nullptr;
 
     // init library
-    auto path = metal_path.string();
+    if (backend_spec.metallib_path == std::nullopt) {
+        throw std::invalid_argument("Metal Lib path must be set, or use "
+                                    "default through backend factory");
+    }
+    auto metal_path = backend_spec.metallib_path.value().string();
     this->_library = NS::TransferPtr(this->_device->newLibrary(
         NS::String::string(metal_path.c_str(), NS::UTF8StringEncoding),
         &error));
     if (!this->_library) {
-        throw std::runtime_error("Library load failed" + path);
+        throw std::runtime_error("Library load failed" + metal_path);
     }
 
     // init pipeline map
@@ -201,9 +207,11 @@ std::unique_ptr<Session> MetalBackend::create_session() {
 }
 MemoryInfo MetalBackend::memory_info() const {
     // TODO: min(config, _device_max)
-    size_t max_buffer_bytes = _device->maxBufferLength();
+    size_t max_buffer_bytes = std::min(size_t{_device->maxBufferLength()},
+                                       _backend_spec.max_buffer_bytes);
     size_t recommended_working_size_bytes =
-        _device->recommendedMaxWorkingSetSize();
+        std::min(size_t{_device->recommendedMaxWorkingSetSize()},
+                 _backend_spec.recommended_working_size_bytes);
     size_t current_allocated_bytes = _device->currentAllocatedSize();
     return MemoryInfo{max_buffer_bytes, current_allocated_bytes,
                       recommended_working_size_bytes};

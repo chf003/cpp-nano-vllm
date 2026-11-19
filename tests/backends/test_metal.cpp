@@ -1,4 +1,5 @@
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
 #include "compute/tensor.hpp"
@@ -14,7 +15,10 @@
 
 // Test Buffer
 TEST(MetalBufferTest, Data) {
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
 
     // float32 buffer
     auto buffer_f32 = backend.allocate(3 * sizeof(float));
@@ -58,7 +62,10 @@ TEST(MetalBufferTest, Data) {
 
 TEST(MetalBackendTest, Float32Add) {
     const size_t N = 1024;
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     // float32 tensors
     auto a = compute::Tensor::empty(backend, {N}, compute::DType::Float32);
     std::vector<float> avec_f32 = std::vector<float>(N);
@@ -86,7 +93,10 @@ TEST(MetalBackendTest, Float32Add) {
 }
 
 TEST(MetalBackendTest, Int8AddOverflow) {
-    auto backend = compute::MetalBackend(std::filesystem::path{METALLIB_PATH});
+    auto backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH},
+    });
     auto session = backend.create_session();
 
     // create uint8 tensors

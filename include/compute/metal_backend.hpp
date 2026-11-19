@@ -22,7 +22,7 @@ struct PendingMetalKernel {
 
 class MetalBackend : public Backend {
   public:
-    MetalBackend(const std::filesystem::path &metallib_path);
+    MetalBackend(BackendSpec backend_spec);
 
     BackendKind kind() const noexcept override { return BackendKind::Metal; };
     std::unique_ptr<Buffer> allocate(size_t byte_size) override;

@@ -13,10 +13,11 @@ std::unique_ptr<Backend> create_backend(BackendSpec backend_spec) {
     BackendKind kind = backend_spec.kind;
     switch (kind) {
     case compute::BackendKind::CPU:
-        return std::make_unique<CPUBackend>();
+        return std::make_unique<CPUBackend>(backend_spec);
     case compute::BackendKind::Metal:
-        return std::make_unique<MetalBackend>(
+        backend_spec.metallib_path = backend_spec.metallib_path.value_or(
             std::filesystem::path{METALLIB_PATH});
+        return std::make_unique<MetalBackend>(backend_spec);
     }
     throw std::invalid_argument(
         std::format("Backend {} not supported!", backend_name(kind)));

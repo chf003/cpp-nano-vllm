@@ -1,3 +1,4 @@
+#include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "compute/dtype.hpp"
 #include "compute/tensor.hpp"
@@ -80,7 +81,7 @@ TEST(CPUBufferDataTest, DataLoad) {
 
 // test cpu add
 TEST(CPUKernelTest, Float32Addition) {
-    auto backend = compute::CPUBackend();
+    auto backend = compute::CPUBackend(compute::BackendSpec{});
     auto session = backend.create_session();
 
     // create f32 tensors
@@ -106,7 +107,7 @@ TEST(CPUKernelTest, Float32Addition) {
 }
 
 TEST(CPUKernelTest, Int32Addition) {
-    auto backend = compute::CPUBackend();
+    auto backend = compute::CPUBackend(compute::BackendSpec{});
     auto session = backend.create_session();
 
     // create int32 tensors
@@ -132,7 +133,7 @@ TEST(CPUKernelTest, Int32Addition) {
 }
 
 TEST(CPUKernelTest, Uint8Addition) {
-    auto backend = compute::CPUBackend();
+    auto backend = compute::CPUBackend(compute::BackendSpec{});
     auto session = backend.create_session();
 
     // create uint8 tensors
