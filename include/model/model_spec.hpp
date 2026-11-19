@@ -1,7 +1,11 @@
 #pragma once
 
 #include <cstddef>
-#include <yaml-cpp/yaml.h>
+
+namespace YAML {
+class Node;
+}
+
 namespace models {
 struct ModelSpec {
     // TODO: replace, speculate weight bytes with model name

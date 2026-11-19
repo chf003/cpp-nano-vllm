@@ -4,7 +4,11 @@
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_spec.hpp"
 #include <cstddef>
-#include <yaml-cpp/yaml.h>
+
+namespace YAML {
+class Node;
+}
+
 namespace engine {
 
 struct EngineSpec {

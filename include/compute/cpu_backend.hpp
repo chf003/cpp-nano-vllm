@@ -1,6 +1,7 @@
 #pragma once
 
 #include "compute/backend.hpp"
+#include "compute/backend_spec.hpp"
 #include <chrono>
 #include <cstddef>
 #include <memory>

@@ -1,7 +1,12 @@
 #pragma once
 
-#include "compute/backend.hpp"
-#include <yaml-cpp/yaml.h>
+#include "compute/backend_kind.hpp"
+#include <cstddef>
+
+namespace YAML {
+class Node;
+}
+
 namespace compute {
 struct BackendSpec {
     BackendKind kind = BackendKind::CPU;

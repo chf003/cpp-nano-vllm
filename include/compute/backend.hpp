@@ -1,13 +1,12 @@
 #pragma once
 
+#include "compute/backend_kind.hpp"
 #include "compute/backend_spec.hpp"
 #include <cstddef>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
-#include <string>
-#include <string_view>
 #include <vector>
 
 namespace compute {
@@ -24,32 +23,6 @@ struct MemoryInfo {
     std::optional<size_t> current_allocated_bytes;
     std::optional<size_t> recommended_working_set_bytes;
 };
-
-enum class BackendKind {
-    Metal,
-    CPU,
-};
-
-inline std::string_view backend_name(BackendKind kind) {
-    switch (kind) {
-    case compute::BackendKind::CPU:
-        return "cpu";
-    case compute::BackendKind::Metal:
-        return "metal";
-    }
-    throw std::invalid_argument("Backend not supported");
-}
-
-inline BackendKind backend_kind_from_string(std::string_view kind) {
-    // suppose kind is in lower case
-    if (kind == "cpu") {
-        return BackendKind::CPU;
-    } else if (kind == "metal") {
-        return BackendKind::Metal;
-    } else {
-        throw std::invalid_argument("backend kind not supported");
-    }
-}
 
 // Backend-owned raw byte storage.
 class Buffer {

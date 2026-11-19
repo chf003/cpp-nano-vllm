@@ -13,7 +13,7 @@ target_compile_features(kv_cache_lib PUBLIC cxx_std_20)
 target_include_directories(kv_cache_lib PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
 )
-target_link_libraries(kv_cache_lib PUBLIC tensor_lib yaml_utils)
+target_link_libraries(kv_cache_lib PUBLIC tensor_lib)
 
 
 add_library(yaml_utils STATIC yaml.cpp)

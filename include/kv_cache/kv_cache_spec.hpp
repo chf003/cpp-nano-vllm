@@ -4,7 +4,11 @@
 #include <array>
 #include <cstddef>
 #include <sys/types.h>
-#include <yaml-cpp/yaml.h>
+
+namespace YAML {
+class Node;
+}
+
 namespace kv_cache {
 
 // necessary configs to derive
