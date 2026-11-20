@@ -21,7 +21,7 @@ struct KernelTiming {
 struct MemoryInfo {
     size_t max_buffer_bytes;
     std::optional<size_t> current_allocated_bytes;
-    std::optional<size_t> recommended_working_set_bytes;
+    size_t recommended_working_set_bytes;
 };
 
 // Backend-owned raw byte storage.

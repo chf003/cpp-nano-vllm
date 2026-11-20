@@ -6,6 +6,7 @@
 #include "compute/tensor.hpp"
 #include <Metal/Metal.hpp>
 #include <cstddef>
+#include <filesystem>
 #include <iostream>
 #include <span>
 #include <vector>
@@ -41,8 +42,9 @@ void add_benchmark(const std::size_t N = 102400) {
     auto cpu_timings = cpu_session->collect_kernel_timing();
     print_formatted_timings(cpu_timings, "CPU Add Vec F32");
 
-    auto metal_backend = compute::MetalBackend(
-        compute::BackendSpec{.kind = compute::BackendKind::Metal});
+    auto metal_backend = compute::MetalBackend(compute::BackendSpec{
+        .kind = compute::BackendKind::Metal,
+        .metallib_path = std::filesystem::path{METALLIB_PATH}});
     auto a_metal =
         compute::Tensor::empty(metal_backend, {N}, compute::DType::Float32);
     auto b_metal =
