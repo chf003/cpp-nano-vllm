@@ -74,6 +74,15 @@ class KVCacheManager {
     // virtual block map
     std::unordered_map<scheduler::RequestID, std::vector<BlockID>> _requests;
     KVCacheSpec _spec;
+
+    // block in cache, maybe in free list, retain block
+    void retain_block(BlockID id);
+    // free request, ref-=1, if ref=0, move to free list, but stay in cache
+    void release_block(BlockID id);
+    // computed block, insert into cache
+    void cache_block(BlockID id, size_t hash);
+    // block re-allocated in freelist, remove from cache, reset block
+    void reset_block(BlockID id);
 };
 
 size_t calculate_kv_budget(engine::EngineSpec engine_spec,

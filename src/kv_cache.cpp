@@ -41,17 +41,14 @@ compute::Tensor KVCacheStorage::get_block(size_t layer_id,
     // block id will be checked in tensor select method
     return _layers.at(layer_id).select(0, block_id);
 }
-
 compute::Tensor KVCacheStorage::get_key_block(size_t layer_id,
                                               size_t block_id) const {
     return get_block(layer_id, block_id).select(0, 0);
 }
-
 compute::Tensor KVCacheStorage::get_value_block(size_t layer_id,
                                                 size_t block_id) const {
     return get_block(layer_id, block_id).select(0, 1);
 }
-
 compute::Tensor KVCacheStorage::get_layer(size_t layer_id) const {
     // vector.at returns reference, casting to class creates a copy
     return _layers.at(layer_id);
@@ -83,6 +80,7 @@ KVCacheManager::request_blocks(const scheduler::Request &request) const {
     return it->second;
 }
 
+/** Reuse prefix blocks */
 size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
     // suppose new requests
     {
@@ -111,12 +109,9 @@ size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
         }
 
         cached_blocks.push_back(it->second);
-        if (_blocks[it->second].ref_count == 0) {
-            // if in free_list, remove from it
-            std::erase(_free_blocks, it->second);
-        }
 
-        _blocks[it->second].ref_count += 1;
+        retain_block(it->second);
+
         prev = hash;
     }
 
@@ -124,7 +119,6 @@ size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
     _requests.insert({request.request_id, cached_blocks});
     return cached_blocks.size() * tokens_per_block;
 }
-
 bool KVCacheManager::reserve(const scheduler::Request &request,
                              size_t num_target_tokens) {
     /** Usage:
@@ -155,24 +149,14 @@ bool KVCacheManager::reserve(const scheduler::Request &request,
     for (size_t i = current_allocated_blocks; i < required_blocks; i++) {
         blocks[i] = _free_blocks.front();
         _free_blocks.pop_front();
-        // remove from cached block
-        std::optional<size_t> hash = _blocks[blocks[i]].block_hash;
 
-        if (hash.has_value()) {
-            auto it = _cached_blocks.find(hash.value());
-            if (it != _cached_blocks.end() && it->second == blocks[i]) {
-                _cached_blocks.erase(hash.value());
-            }
-        }
+        reset_block(blocks[i]);
 
-        // reset block
-        _blocks[blocks[i]].reset();
         _blocks[blocks[i]].ref_count += 1;
     }
 
     return true;
 }
-
 void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
     // suppose request num_computed_tokens already updated by caller
     // suppose actual KV slot already written to GPU by kernel
@@ -187,37 +171,93 @@ void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
     // TODO use binary search to locate uncached blocks
     for (size_t i = 0; i < num_cachable_blocks; i++) {
         BlockID physical_block_id = blocks.value()[i];
+
         if (_blocks[physical_block_id].block_hash == std::nullopt) {
             // compute hash
-            _blocks[physical_block_id].block_hash = hash_block(
+            size_t hash = hash_block(
                 get_block_token_ids(request, i, _spec.tokens_per_block), prev);
-            _cached_blocks.insert(
-                {_blocks[physical_block_id].block_hash.value(),
-                 physical_block_id});
+            cache_block(physical_block_id, hash);
         }
         // else, already cached block
         prev = _blocks[physical_block_id].block_hash.value();
     }
 }
-
 void KVCacheManager::free_request(const scheduler::Request &request) {
     // if request not in map, return
     auto it = _requests.find(request.request_id);
     if (it == _requests.end()) {
         return;
     }
-    // _free_blocks.insert(_free_blocks.end(), it->second.begin(),
-    //                     it->second.end());
-    // _requests.erase(it);
+
     for (BlockID &block_id : it->second) {
-        _blocks[block_id].ref_count -= 1;
-        // ref count = 0 block can also be reused
-        // move to free list, when block pop from free list, reset block
-        if (_blocks[block_id].ref_count == 0) {
-            _free_blocks.push_back(block_id);
-        }
+        release_block(block_id);
     }
     _requests.erase(it);
+}
+
+/** private block helpers */
+void KVCacheManager::retain_block(BlockID id) {
+    // the block exists in cache, maybe in free list
+    // hash hit by new request, move the block out of free list if exists
+    // ref_count += 1
+    // used by reuse_cached_blocks
+
+    if (_blocks[id].ref_count == 0) {
+        // block in free list, remove from free list
+        std::erase(_free_blocks, id);
+    }
+    _blocks[id].ref_count += 1;
+}
+void KVCacheManager::release_block(BlockID id) {
+    // called when request released
+    // suppose ref count always > 0
+    if (_blocks[id].ref_count == 0) {
+        throw std::runtime_error("Block to release must have ref_count>0");
+    }
+    _blocks[id].ref_count -= 1;
+    // ref count = 0 block can also be reused
+    // move to free list, when block pop from free list, reset block
+    if (_blocks[id].ref_count == 0) {
+        _free_blocks.push_back(id);
+    }
+}
+void KVCacheManager::reset_block(BlockID id) {
+    // block in both free list and cache
+    // block re-allocated, need to remove from cache
+    if (_blocks[id].ref_count != 0) {
+        throw std::runtime_error("Block to reset must have ref_count=0");
+    }
+
+    std::optional<size_t> hash = _blocks[id].block_hash;
+    if (hash.has_value()) {
+        // exists also in cache, needs cleanup
+        auto it = _cached_blocks.find(hash.value());
+        if (it != _cached_blocks.end() && it->second == id) {
+            // hash exists in cache
+            // TODO: new computed tokens can have the same hash, but not exists
+            // in cache as well. change cache data structure to
+            // hash:vector<blockid>, or reuse new computed tokens as well
+            _cached_blocks.erase(hash.value());
+        }
+    }
+
+    _blocks[id].reset();
+}
+void KVCacheManager::cache_block(BlockID id, size_t hash) {
+    // block already assigned to a request, but not filled yet
+    // new filled blocks needs to compute hash, and save to cache
+    // TODO: hash -> vector<blockid>, or reuse existing cached block
+    if (_blocks[id].ref_count == 0) {
+        throw std::runtime_error("Block to cache must have ref_count>0");
+    }
+    if (_blocks[id].block_hash.has_value()) {
+        if (_blocks[id].block_hash.value() != hash) {
+            throw std::runtime_error("Block already has a different hash");
+        }
+        return;
+    }
+    _blocks[id].block_hash = hash;
+    _cached_blocks.insert({hash, id});
 }
 
 std::span<const TokenID> get_block_token_ids(const scheduler::Request &request,
