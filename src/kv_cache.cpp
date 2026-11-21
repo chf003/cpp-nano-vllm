@@ -189,8 +189,8 @@ void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
         BlockID physical_block_id = blocks.value()[i];
         if (_blocks[physical_block_id].block_hash == std::nullopt) {
             // compute hash
-            _blocks[physical_block_id].block_hash =
-                hash_block(get_block_token_ids(request, i), prev);
+            _blocks[physical_block_id].block_hash = hash_block(
+                get_block_token_ids(request, i, _spec.tokens_per_block), prev);
             _cached_blocks.insert(
                 {_blocks[physical_block_id].block_hash.value(),
                  physical_block_id});
@@ -220,11 +220,11 @@ void KVCacheManager::free_request(const scheduler::Request &request) {
     _requests.erase(it);
 }
 
-std::span<const TokenID>
-KVCacheManager::get_block_token_ids(const scheduler::Request &request,
-                                    size_t block_id) const {
-    size_t begin = _spec.tokens_per_block * block_id;
-    return std::span{request.token_ids}.subspan(begin, _spec.tokens_per_block);
+std::span<const TokenID> get_block_token_ids(const scheduler::Request &request,
+                                             size_t block_id,
+                                             size_t num_tokens_per_block) {
+    size_t begin = num_tokens_per_block * block_id;
+    return std::span{request.token_ids}.subspan(begin, num_tokens_per_block);
 }
 
 size_t calculate_kv_budget(engine::EngineSpec engine_spec,

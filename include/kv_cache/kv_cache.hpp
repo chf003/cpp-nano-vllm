@@ -54,9 +54,6 @@ class KVCacheManager {
     void free_request(const scheduler::Request &request);
     std::optional<std::span<const BlockID>>
     request_blocks(const scheduler::Request &request) const;
-    std::span<const TokenID>
-    get_block_token_ids(const scheduler::Request &request,
-                        size_t block_id) const;
     size_t num_free_blocks() const noexcept { return _free_blocks.size(); }
     size_t num_total_blocks() const noexcept { return _storage.num_blocks(); }
     KVCacheStorage &storage() noexcept { return _storage; }
@@ -81,5 +78,9 @@ class KVCacheManager {
 
 size_t calculate_kv_budget(engine::EngineSpec engine_spec,
                            compute::MemoryInfo backend_memory_info);
+
+std::span<const TokenID> get_block_token_ids(const scheduler::Request &request,
+                                             size_t block_id,
+                                             size_t num_tokens_per_block);
 
 } // namespace kv_cache
