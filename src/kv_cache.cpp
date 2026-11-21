@@ -80,6 +80,15 @@ KVCacheManager::request_blocks(const scheduler::Request &request) const {
     return it->second;
 }
 
+std::optional<std::span<BlockID>>
+KVCacheManager::request_blocks(const scheduler::Request &request) {
+    auto it = _requests.find(request.request_id);
+    if (it == _requests.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
 /** Reuse prefix blocks */
 size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
     // suppose new requests
@@ -95,7 +104,7 @@ size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
     std::span<const TokenID> tokens = std::span{request.token_ids};
     size_t prev = FNV_OFFSET;
     for (size_t i = 0;
-         i < tokens.size() && (i + tokens_per_block) < tokens.size();
+         i < tokens.size() && (i + tokens_per_block) <= tokens.size();
          i += tokens_per_block) {
         // block: i:i+tokens_per_block
         std::span<const TokenID> block_tokens =
@@ -162,7 +171,7 @@ void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
     // suppose actual KV slot already written to GPU by kernel
     size_t num_cachable_blocks =
         request.num_computed_tokens / _spec.tokens_per_block;
-    std::optional<std::span<const BlockID>> blocks = request_blocks(request);
+    std::optional<std::span<BlockID>> blocks = request_blocks(request);
     if (blocks == std::nullopt) {
         throw std::invalid_argument(
             "Request not exists, call reuse_cached_blocks first");
@@ -176,7 +185,20 @@ void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
             // compute hash
             size_t hash = hash_block(
                 get_block_token_ids(request, i, _spec.tokens_per_block), prev);
-            cache_block(physical_block_id, hash);
+
+            // check if new hash already in cache
+            auto it = _cached_blocks.find(hash);
+            if (it != _cached_blocks.end()) {
+                // replace the block to cache with existing cached block
+                BlockID cached_id = it->second;
+                retain_block(cached_id);
+                blocks.value()[i] = cached_id;
+
+                release_block(physical_block_id);
+                physical_block_id = cached_id;
+            } else {
+                cache_block(physical_block_id, hash);
+            }
         }
         // else, already cached block
         prev = _blocks[physical_block_id].block_hash.value();
@@ -234,9 +256,6 @@ void KVCacheManager::reset_block(BlockID id) {
         auto it = _cached_blocks.find(hash.value());
         if (it != _cached_blocks.end() && it->second == id) {
             // hash exists in cache
-            // TODO: new computed tokens can have the same hash, but not exists
-            // in cache as well. change cache data structure to
-            // hash:vector<blockid>, or reuse new computed tokens as well
             _cached_blocks.erase(hash.value());
         }
     }
@@ -246,7 +265,6 @@ void KVCacheManager::reset_block(BlockID id) {
 void KVCacheManager::cache_block(BlockID id, size_t hash) {
     // block already assigned to a request, but not filled yet
     // new filled blocks needs to compute hash, and save to cache
-    // TODO: hash -> vector<blockid>, or reuse existing cached block
     if (_blocks[id].ref_count == 0) {
         throw std::runtime_error("Block to cache must have ref_count>0");
     }
@@ -283,7 +301,7 @@ size_t calculate_kv_budget(engine::EngineSpec engine_spec,
         throw std::overflow_error("No free GPU memory");
     }
 
-    // TODO: remove model size bytes
+    // TODO: remove model size bytes, model size might overflow
     // Suppose model will be allocated in gpu first, before allocating kv cache
     size_t budget =
         static_cast<double>(engine_spec.kv_cache_memory_utilization) *

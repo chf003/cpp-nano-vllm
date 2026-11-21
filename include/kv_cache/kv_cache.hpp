@@ -54,6 +54,8 @@ class KVCacheManager {
     void free_request(const scheduler::Request &request);
     std::optional<std::span<const BlockID>>
     request_blocks(const scheduler::Request &request) const;
+    std::optional<std::span<BlockID>>
+    request_blocks(const scheduler::Request &request);
     size_t num_free_blocks() const noexcept { return _free_blocks.size(); }
     size_t num_total_blocks() const noexcept { return _storage.num_blocks(); }
     KVCacheStorage &storage() noexcept { return _storage; }
