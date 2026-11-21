@@ -1,11 +1,13 @@
 #pragma once
 #include "compute/backend.hpp"
 #include "engine/engine_spec.hpp"
+#include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
 #include "scheduler/Request.hpp"
 #include <cstddef>
 #include <deque>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -39,11 +41,22 @@ class KVCacheManager {
     KVCacheManager(const KVCacheManager &) = delete;
     KVCacheManager &operator=(const KVCacheManager &) = delete;
 
-    bool reserve(const scheduler::RequestID &request_id,
-                 size_t num_total_tokens);
-    void free_request(const scheduler::RequestID &request_id);
-    std::optional<const std::vector<size_t> *>
-    request_blocks(const scheduler::RequestID &request_id) const;
+    // reuse shared prefix blocks
+    size_t reuse_cached_blocks(const scheduler::Request &request);
+
+    // ensure sufficient blocks, not responsible for prefix cache
+    bool reserve(const scheduler::Request &request, size_t num_target_tokens);
+
+    // called after model run
+    // register new blocks
+    void cache_computed_blocks(const scheduler::Request &request);
+
+    void free_request(const scheduler::Request &request);
+    std::optional<std::span<const BlockID>>
+    request_blocks(const scheduler::Request &request) const;
+    std::span<const TokenID>
+    get_block_token_ids(const scheduler::Request &request,
+                        size_t block_id) const;
     size_t num_free_blocks() const noexcept { return _free_blocks.size(); }
     size_t num_total_blocks() const noexcept { return _storage.num_blocks(); }
     KVCacheStorage &storage() noexcept { return _storage; }
@@ -55,8 +68,14 @@ class KVCacheManager {
 
   private:
     KVCacheStorage _storage;
-    std::deque<size_t> _free_blocks;
-    std::unordered_map<scheduler::RequestID, std::vector<size_t>> _requests;
+    // physical block metadata
+    std::vector<KVCacheBlock> _blocks;
+    // hashing -> block id map
+    // TODO: map to vector
+    std::unordered_map<size_t, BlockID> _cached_blocks;
+    std::deque<BlockID> _free_blocks;
+    // virtual block map
+    std::unordered_map<scheduler::RequestID, std::vector<BlockID>> _requests;
     KVCacheSpec _spec;
 };
 

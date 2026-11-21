@@ -1,14 +1,17 @@
 #include "kv_cache/kv_cache.hpp"
 #include "compute/backend.hpp"
 #include "compute/tensor.hpp"
+#include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
 #include "scheduler/Request.hpp"
 #include <algorithm>
 #include <cerrno>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -61,30 +64,83 @@ KVCacheManager::KVCacheManager(KVCacheSpec spec, compute::Backend &backend,
 
     auto r = std::ranges::views::iota(size_t{0}, num_blocks);
     // initial free blocks: [0, n-1]
-    _free_blocks = std::deque<size_t>(r.begin(), r.end());
-    _requests = std::unordered_map<scheduler::RequestID, std::vector<size_t>>();
+    _free_blocks = std::deque<BlockID>(r.begin(), r.end());
+    _requests =
+        std::unordered_map<scheduler::RequestID, std::vector<BlockID>>();
+    _cached_blocks = std::unordered_map<size_t, BlockID>();
+    _blocks.resize(num_blocks);
+    for (size_t i = 0; i < num_blocks; i++) {
+        _blocks[i].block_id = i;
+    }
 }
-std::optional<const std::vector<size_t> *>
-KVCacheManager::request_blocks(const scheduler::RequestID &request_id) const {
-    auto it = _requests.find(request_id);
+
+std::optional<std::span<const BlockID>>
+KVCacheManager::request_blocks(const scheduler::Request &request) const {
+    auto it = _requests.find(request.request_id);
     if (it == _requests.end()) {
         return std::nullopt;
     }
-    return &it->second;
+    return it->second;
 }
 
-bool KVCacheManager::reserve(const scheduler::RequestID &request_id,
-                             size_t num_total_tokens) {
+size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
+    // suppose new requests
+    {
+        auto it = _requests.find(request.request_id);
+        if (it != _requests.end() || request.num_computed_tokens != 0) {
+            throw std::invalid_argument("Must be a new request");
+        }
+    }
+
+    size_t tokens_per_block = _spec.tokens_per_block;
+    std::vector<BlockID> cached_blocks = std::vector<BlockID>();
+    std::span<const TokenID> tokens = std::span{request.token_ids};
+    size_t prev = FNV_OFFSET;
+    for (size_t i = 0;
+         i < tokens.size() && (i + tokens_per_block) < tokens.size();
+         i += tokens_per_block) {
+        // block: i:i+tokens_per_block
+        std::span<const TokenID> block_tokens =
+            tokens.subspan(i, tokens_per_block);
+        // compute block hash
+        size_t hash = hash_block(block_tokens, prev);
+        // check if hash in cached block map
+        auto it = _cached_blocks.find(hash);
+        if (it == _cached_blocks.end()) {
+            break;
+        }
+
+        cached_blocks.push_back(it->second);
+        if (_blocks[it->second].ref_count == 0) {
+            // if in free_list, remove from it
+            std::erase(_free_blocks, it->second);
+        }
+
+        _blocks[it->second].ref_count += 1;
+        prev = hash;
+    }
+
+    // add request to map
+    _requests.insert({request.request_id, cached_blocks});
+    return cached_blocks.size() * tokens_per_block;
+}
+
+bool KVCacheManager::reserve(const scheduler::Request &request,
+                             size_t num_target_tokens) {
+    /** Usage:
+     *  Scheduler request num_target_tokens (including already computed)
+     *  reserve check if new blocks required
+     */
     // ceiling division
-    size_t required_blocks = num_total_tokens / _spec.tokens_per_block +
-                             (num_total_tokens % _spec.tokens_per_block != 0);
+    size_t required_blocks = num_target_tokens / _spec.tokens_per_block +
+                             (num_target_tokens % _spec.tokens_per_block != 0);
 
     // get already reserved blocks
-    auto it = _requests.find(request_id);
+    auto it = _requests.find(request.request_id);
     const size_t current_allocated_blocks =
         (it == _requests.end()) ? 0 : it->second.size();
 
-    if (required_blocks < current_allocated_blocks) {
+    if (required_blocks <= current_allocated_blocks) {
         return true;
     }
     const size_t new_blocks = required_blocks - current_allocated_blocks;
@@ -92,28 +148,83 @@ bool KVCacheManager::reserve(const scheduler::RequestID &request_id,
         return false;
     }
 
-    std::vector<size_t> &blocks =
-        _requests.try_emplace(request_id).first->second;
+    std::vector<BlockID> &blocks =
+        _requests.try_emplace(request.request_id).first->second;
     blocks.resize(required_blocks);
 
     for (size_t i = current_allocated_blocks; i < required_blocks; i++) {
         blocks[i] = _free_blocks.front();
         _free_blocks.pop_front();
+        // remove from cached block
+        std::optional<size_t> hash = _blocks[blocks[i]].block_hash;
+
+        if (hash.has_value()) {
+            auto it = _cached_blocks.find(hash.value());
+            if (it != _cached_blocks.end() && it->second == blocks[i]) {
+                _cached_blocks.erase(hash.value());
+            }
+        }
+
+        // reset block
+        _blocks[blocks[i]].reset();
+        _blocks[blocks[i]].ref_count += 1;
     }
 
     return true;
+}
 
-} // namespace kv_cache
+void KVCacheManager::cache_computed_blocks(const scheduler::Request &request) {
+    // suppose request num_computed_tokens already updated by caller
+    // suppose actual KV slot already written to GPU by kernel
+    size_t num_cachable_blocks =
+        request.num_computed_tokens / _spec.tokens_per_block;
+    std::optional<std::span<const BlockID>> blocks = request_blocks(request);
+    if (blocks == std::nullopt) {
+        throw std::invalid_argument(
+            "Request not exists, call reuse_cached_blocks first");
+    }
+    size_t prev = FNV_OFFSET;
+    // TODO use binary search to locate uncached blocks
+    for (size_t i = 0; i < num_cachable_blocks; i++) {
+        BlockID physical_block_id = blocks.value()[i];
+        if (_blocks[physical_block_id].block_hash == std::nullopt) {
+            // compute hash
+            _blocks[physical_block_id].block_hash =
+                hash_block(get_block_token_ids(request, i), prev);
+            _cached_blocks.insert(
+                {_blocks[physical_block_id].block_hash.value(),
+                 physical_block_id});
+        }
+        // else, already cached block
+        prev = _blocks[physical_block_id].block_hash.value();
+    }
+}
 
-void KVCacheManager::free_request(const scheduler::RequestID &request_id) {
-    // if request_id not in map, return
-    auto it = _requests.find(request_id);
+void KVCacheManager::free_request(const scheduler::Request &request) {
+    // if request not in map, return
+    auto it = _requests.find(request.request_id);
     if (it == _requests.end()) {
         return;
     }
-    _free_blocks.insert(_free_blocks.end(), it->second.begin(),
-                        it->second.end());
+    // _free_blocks.insert(_free_blocks.end(), it->second.begin(),
+    //                     it->second.end());
+    // _requests.erase(it);
+    for (BlockID &block_id : it->second) {
+        _blocks[block_id].ref_count -= 1;
+        // ref count = 0 block can also be reused
+        // move to free list, when block pop from free list, reset block
+        if (_blocks[block_id].ref_count == 0) {
+            _free_blocks.push_back(block_id);
+        }
+    }
     _requests.erase(it);
+}
+
+std::span<const TokenID>
+KVCacheManager::get_block_token_ids(const scheduler::Request &request,
+                                    size_t block_id) const {
+    size_t begin = _spec.tokens_per_block * block_id;
+    return std::span{request.token_ids}.subspan(begin, _spec.tokens_per_block);
 }
 
 size_t calculate_kv_budget(engine::EngineSpec engine_spec,
@@ -139,6 +250,25 @@ size_t calculate_kv_budget(engine::EngineSpec engine_spec,
         (recommended_working_size_bytes - allocated_bytes - model_size_bytes);
 
     return budget;
+}
+
+size_t hash_token_id(const TokenID token_id, size_t prev) {
+    size_t hash = prev;
+    // hash 4 bytes
+    for (int i = 0; i < 4; i++) {
+        std::uint8_t byte = static_cast<std::uint8_t>(token_id >> (i * 8));
+        hash ^= byte;
+        hash *= FNV_PRIME;
+    }
+    return hash;
+}
+
+size_t hash_block(std::span<const TokenID> block_token_ids, size_t prev) {
+    size_t hash = prev;
+    for (const TokenID &token_id : block_token_ids) {
+        hash = hash_token_id(token_id, hash);
+    }
+    return hash;
 }
 
 } // namespace kv_cache

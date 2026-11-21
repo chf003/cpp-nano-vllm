@@ -31,7 +31,7 @@ target_compile_definitions(test_tensor PRIVATE
         )
 
 
-add_executable(test_kv kv_cache/test_kvcache.cpp)
+add_executable(test_kv kv_cache/test_kvcache.cpp kv_cache/test_kvblock.cpp)
 
 target_include_directories(test_kv PRIVATE
         "${PROJECT_SOURCE_DIR}/include"
