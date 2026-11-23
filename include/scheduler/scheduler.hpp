@@ -2,14 +2,11 @@
 
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
+#include "model/model_output.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler_spec.hpp"
 #include <cstddef>
 #include <vector>
-
-namespace model {
-struct ModelOutput;
-}
 
 namespace scheduler {
 
@@ -30,8 +27,7 @@ class Scheduler {
     bool add_request(Request request);
     SchedulerOutput schedule();
     void update_from_model_output(const model::ModelOutput &model_output,
-                                  const SchedulerOutput scheduler_output);
-    void finish_request(RequestID request_id);
+                                  SchedulerOutput &scheduler_output);
 
   private:
     kv_cache::KVCacheManager &_kv_cache_manager;
@@ -42,6 +38,7 @@ class Scheduler {
     ScheduledRequest
     create_scheduled_request(const Request &request,
                              size_t num_scheduled_tokens) const;
+    void cleanup_reqests();
 };
 
 } // namespace scheduler

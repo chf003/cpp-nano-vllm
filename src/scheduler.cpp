@@ -1,12 +1,12 @@
 #include "scheduler/scheduler.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
+#include "model/model_output.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler_spec.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <set>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -27,7 +27,7 @@ bool Scheduler::add_request(Request request) {
         request.num_prompt_tokens != request.token_ids.size()) {
         return false;
     }
-
+    request.status = RequestStatus::WAITING;
     _waiting.push_back(std::move(request));
     return true;
 }
@@ -53,6 +53,35 @@ Scheduler::create_scheduled_request(const Request &request,
     return scheduled_request;
 }
 
+void Scheduler::cleanup_reqests() {
+    // clean up terminated and finished requests in running, waiting queue
+    size_t index = 0;
+    while (index < _running.size()) {
+        Request &request = _running.at(index);
+        if (request.status == RequestStatus::FINISHED ||
+            request.status == RequestStatus::TERMINATED) {
+            // free blocks, remove from queue
+            _kv_cache_manager.free_request(request);
+            _running.erase(_running.begin() + index);
+        } else {
+            index += 1;
+        }
+    }
+
+    index = 0;
+    while (index < _waiting.size()) {
+        Request &request = _waiting.at(index);
+        if (request.status == RequestStatus::FINISHED ||
+            request.status == RequestStatus::TERMINATED) {
+            // free blocks, remove from queue
+            _kv_cache_manager.free_request(request);
+            _waiting.erase(_waiting.begin() + index);
+        } else {
+            index += 1;
+        }
+    }
+}
+
 SchedulerOutput Scheduler::schedule() {
     // core logic of scheduler
 
@@ -72,6 +101,11 @@ SchedulerOutput Scheduler::schedule() {
         // limited by chunked prefill maximum tokens, and token budget
 
         Request &request = _running.at(index);
+        if (request.status != RequestStatus::RUNNING) {
+            throw std::runtime_error(
+                "Active requests in running queue must have status running");
+        }
+
         size_t num_scheduled_tokens = std::min(
             {request.token_ids.size() - request.num_computed_tokens,
              remaining_token_budget, _spec.max_chunked_prefill_tokens});
@@ -99,6 +133,7 @@ SchedulerOutput Scheduler::schedule() {
 
             // pop from running queue and add to waiting
             // std::move avoid copying
+            preempted_request.status = RequestStatus::WAITING;
             _waiting.push_front(std::move(preempted_request));
             _running.pop_back();
             did_preempt = true;
@@ -138,6 +173,10 @@ SchedulerOutput Scheduler::schedule() {
            remaining_token_budget > 0) {
         Request &new_request = _waiting.front();
         // comparing block hashes, no gpu workload
+        if (new_request.status != RequestStatus::WAITING) {
+            throw std::runtime_error(
+                "Active requests in waiting queue must have status waiting");
+        }
 
         new_request.num_computed_tokens =
             _kv_cache_manager.reuse_cached_blocks(new_request);
@@ -160,6 +199,7 @@ SchedulerOutput Scheduler::schedule() {
             scheduler_output.total_scheduled_tokens += num_scheduled_tokens;
             remaining_token_budget -= num_scheduled_tokens;
 
+            new_request.status = RequestStatus::RUNNING;
             _running.push_back(std::move(new_request));
             _waiting.pop_front();
         } else {
@@ -171,6 +211,19 @@ SchedulerOutput Scheduler::schedule() {
     }
 
     return scheduler_output;
+}
+
+void Scheduler::update_from_model_output(const model::ModelOutput &model_output,
+                                         SchedulerOutput &scheduler_output) {
+    // check total tokens
+    if (scheduler_output.total_scheduled_tokens !=
+        model_output.sampled_tokens.size()) {
+        throw std::runtime_error(
+            "Sampled tokens size not match scheduled target tokens");
+    }
+
+    for (ScheduledRequest &request : scheduler_output.scheduled_requests) {
+    }
 }
 
 } // namespace scheduler

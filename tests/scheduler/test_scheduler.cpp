@@ -1,5 +1,6 @@
 #include "compute/cpu_backend.hpp"
 #include "kv_cache/kv_cache.hpp"
+#include "scheduler/request.hpp"
 #include "scheduler/scheduler.hpp"
 #include "gtest/gtest.h"
 #include <algorithm>
@@ -16,17 +17,22 @@ class SchedulerTest : public ::testing::Test {
     kv_cache::KVCacheSpec cache_spec{1, 4, 1, 1, compute::DType::Float32};
     kv_cache::KVCacheManager cache{cache_spec, backend, 4};
 
-    scheduler::Request make_request(scheduler::RequestID id, size_t num_tokens) {
+    scheduler::Request make_request(
+        scheduler::RequestID id, size_t num_tokens,
+        scheduler::RequestStatus status = scheduler::RequestStatus::WAITING) {
         return {.request_id = id,
                 .token_ids = std::vector<kv_cache::TokenID>(num_tokens, id),
-                .num_prompt_tokens = num_tokens};
+                .num_prompt_tokens = num_tokens,
+                .status = status};
     }
 
-    // Prepare existing progress without depending on the unfinished update path.
+    // Prepare existing progress without depending on the unfinished update
+    // path.
     bool seed_running(scheduler::Scheduler &scheduler,
                       kv_cache::KVCacheManager &manager,
                       scheduler::Request request, size_t num_computed_tokens) {
         request.num_computed_tokens = num_computed_tokens;
+        request.status = scheduler::RequestStatus::RUNNING;
         if (!manager.reserve(request, num_computed_tokens)) {
             return false;
         }
@@ -34,10 +40,11 @@ class SchedulerTest : public ::testing::Test {
         return true;
     }
 
-    void expect_output(
-        const scheduler::Scheduler &scheduler,
-        const scheduler::SchedulerOutput &output,
-        std::initializer_list<std::pair<scheduler::RequestID, size_t>> expected) {
+    void
+    expect_output(const scheduler::Scheduler &scheduler,
+                  const scheduler::SchedulerOutput &output,
+                  std::initializer_list<std::pair<scheduler::RequestID, size_t>>
+                      expected) {
         ASSERT_EQ(output.scheduled_requests.size(), expected.size());
         std::set<scheduler::RequestID> request_ids;
         size_t total = 0;
@@ -130,7 +137,7 @@ TEST_F(SchedulerTest, SchedulesOnlyUncachedPrefixTokens) {
     cache.cache_computed_blocks(source);
     const auto source_blocks = cache.request_blocks(source).value();
     const std::vector<kv_cache::BlockID> cached_ids(source_blocks.begin(),
-                                                 source_blocks.end());
+                                                    source_blocks.end());
     cache.free_request(source);
 
     scheduler::Scheduler scheduler{cache, {6, 2, 4}};
