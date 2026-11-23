@@ -1,7 +1,7 @@
 #include "compute/backend_spec.hpp"
 #include "compute/cpu_backend.hpp"
 #include "kv_cache/kv_cache.hpp"
-#include "scheduler/Request.hpp"
+#include "scheduler/request.hpp"
 #include "gtest/gtest.h"
 #include <array>
 #include <cstddef>
@@ -292,14 +292,14 @@ TEST_F(KVCacheManagerTest, ReuseStopsAtFirstDifferentBlock) {
               std::vector<kv_cache::BlockID>{source_ids[0]});
 }
 
-TEST_F(KVCacheManagerTest, ReuseAllReusableBlocks) {
+TEST_F(KVCacheManagerTest, ReuseLeaveAtLeastOneBlocks) {
     scheduler::Request source{1, {1, 2, 3, 4, 5, 6, 7, 8}, 0};
     ASSERT_TRUE(cache_tokens(source, 8));
     scheduler::Request one_block{2, {1, 2, 3, 4}, 0};
     scheduler::Request two_blocks{3, {1, 2, 3, 4, 5, 6, 7, 8}, 0};
 
-    EXPECT_EQ(manager.reuse_cached_blocks(one_block), 4);
-    EXPECT_EQ(manager.reuse_cached_blocks(two_blocks), 8);
+    EXPECT_EQ(manager.reuse_cached_blocks(one_block), 0);
+    EXPECT_EQ(manager.reuse_cached_blocks(two_blocks), 4);
 }
 
 TEST_F(KVCacheManagerTest, ReuseDoesNotHitEvictedCache) {

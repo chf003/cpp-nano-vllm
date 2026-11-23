@@ -3,7 +3,7 @@
 #include "compute/tensor.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
-#include "scheduler/Request.hpp"
+#include "scheduler/request.hpp"
 #include <algorithm>
 #include <cerrno>
 #include <cstddef>
@@ -104,7 +104,7 @@ size_t KVCacheManager::reuse_cached_blocks(const scheduler::Request &request) {
     std::span<const TokenID> tokens = std::span{request.token_ids};
     size_t prev = FNV_OFFSET;
     for (size_t i = 0;
-         i < tokens.size() && (i + tokens_per_block) <= tokens.size();
+         i < tokens.size() && (i + tokens_per_block) < tokens.size();
          i += tokens_per_block) {
         // block: i:i+tokens_per_block
         std::span<const TokenID> block_tokens =

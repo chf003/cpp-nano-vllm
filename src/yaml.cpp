@@ -4,6 +4,7 @@
 #include "engine/engine_spec.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_spec.hpp"
+#include "scheduler/scheduler_spec.hpp"
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -57,10 +58,13 @@ EngineSpec EngineSpec::from_yaml(const YAML::Node &node) {
     }
 
     spec.kv_cache_spec = kv_cache::KVCacheSpec::from_yaml(node["kv_cache"]);
-
     spec.backend_spec = compute::BackendSpec::from_yaml(node["backend"]);
-
     spec.model_spec = models::ModelSpec::from_yaml(node["model"]);
+    // optional config
+    spec.scheduler_spec =
+        node["scheduler"]
+            ? scheduler::SchedulerSpec::from_yaml(node["scheduler"])
+            : scheduler::SchedulerSpec{};
 
     return spec;
 }
@@ -134,3 +138,24 @@ ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
 }
 
 } // namespace models
+
+namespace scheduler {
+SchedulerSpec SchedulerSpec::from_yaml(const YAML::Node &node) {
+    if (!node.IsMap()) {
+        throw std::invalid_argument("SchedulerSpec must be a YAML mapping");
+    }
+
+    SchedulerSpec spec{};
+    if (node["max_num_batch_tokens"]) {
+        spec.max_num_batch_tokens = positive_size(node, "max_num_batch_tokens");
+    }
+    if (node["max_num_running_reqs"]) {
+        spec.max_num_running_reqs = positive_size(node, "max_num_running_reqs");
+    }
+    if (node["max_chunked_prefill_tokens"]) {
+        spec.max_chunked_prefill_tokens =
+            positive_size(node, "max_chunked_prefill_tokens");
+    }
+    return spec;
+}
+} // namespace scheduler

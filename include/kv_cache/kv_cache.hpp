@@ -3,7 +3,7 @@
 #include "engine/engine_spec.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
-#include "scheduler/Request.hpp"
+#include "scheduler/request.hpp"
 #include <cstddef>
 #include <deque>
 #include <optional>
@@ -64,13 +64,15 @@ class KVCacheManager {
     size_t allocated_bytes() const {
         return _spec.bytes_total(_storage.num_blocks());
     }
+    size_t max_cache_tokens() const {
+        return num_total_blocks() * _spec.tokens_per_block;
+    }
 
   private:
     KVCacheStorage _storage;
     // physical block metadata
     std::vector<KVCacheBlock> _blocks;
     // hashing -> block id map
-    // TODO: map to vector
     std::unordered_map<size_t, BlockID> _cached_blocks;
     std::deque<BlockID> _free_blocks;
     // virtual block map

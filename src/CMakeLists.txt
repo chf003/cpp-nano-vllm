@@ -16,6 +16,16 @@ target_include_directories(kv_cache_lib PUBLIC
 target_link_libraries(kv_cache_lib PUBLIC tensor_lib)
 
 
+add_library(scheduler_lib STATIC
+    scheduler.cpp
+)
+target_compile_features(scheduler_lib PUBLIC cxx_std_20)
+target_include_directories(scheduler_lib PUBLIC
+    "${PROJECT_SOURCE_DIR}/include"
+)
+target_link_libraries(scheduler_lib PUBLIC kv_cache_lib)
+
+
 add_library(yaml_utils STATIC yaml.cpp)
 target_compile_features(yaml_utils PUBLIC cxx_std_20)
 target_include_directories(yaml_utils PUBLIC
