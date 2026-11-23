@@ -46,7 +46,7 @@ target_compile_definitions(test_kv PRIVATE
 add_executable(test_scheduler scheduler/test_scheduler.cpp)
 target_link_libraries(test_scheduler PRIVATE
     GTest::gtest_main scheduler_lib cpu_backend)
-
+target_compile_options(test_scheduler PRIVATE -fno-access-control)
 
 
 add_executable(test_yaml engine/test_yaml.cpp)
