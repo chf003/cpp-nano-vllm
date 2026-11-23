@@ -43,6 +43,11 @@ target_compile_definitions(test_kv PRIVATE
             METALLIB_PATH="${METALLIB_PATH}"
         )
 
+add_executable(test_scheduler scheduler/test_scheduler.cpp)
+target_link_libraries(test_scheduler PRIVATE
+    GTest::gtest_main scheduler_lib cpu_backend)
+
+
 
 add_executable(test_yaml engine/test_yaml.cpp)
 target_include_directories(test_yaml PRIVATE
@@ -65,4 +70,5 @@ include(GoogleTest)
 gtest_discover_tests(test_backend)
 gtest_discover_tests(test_tensor)
 gtest_discover_tests(test_kv)
+gtest_discover_tests(test_scheduler)
 gtest_discover_tests(test_yaml)
