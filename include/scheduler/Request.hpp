@@ -7,6 +7,9 @@
 namespace scheduler {
 
 using RequestID = uint32_t;
+
+enum RequestStatus { RUNNING, WAITING, FINISHED, TERMINATED };
+
 struct Request {
     RequestID request_id;
     // block tokens can be referenced by
@@ -18,6 +21,7 @@ struct Request {
     size_t num_prompt_tokens;
     // how many tokens computed
     size_t num_computed_tokens = 0;
+    RequestStatus status = RequestStatus::WAITING;
 };
 
 } // namespace scheduler

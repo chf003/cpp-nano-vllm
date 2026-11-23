@@ -5,6 +5,7 @@
 #include "gtest/gtest.h"
 #include <algorithm>
 #include <initializer_list>
+#include <memory>
 #include <set>
 #include <utility>
 #include <vector>
@@ -36,7 +37,8 @@ class SchedulerTest : public ::testing::Test {
         if (!manager.reserve(request, num_computed_tokens)) {
             return false;
         }
-        scheduler._running.push_back(std::move(request));
+        scheduler._running.push_back(
+            std::make_shared<scheduler::Request>(std::move(request)));
         return true;
     }
 
@@ -50,10 +52,10 @@ class SchedulerTest : public ::testing::Test {
         size_t total = 0;
         auto expected_request = expected.begin();
         for (const auto &request : output.scheduled_requests) {
-            EXPECT_EQ(request.request_id, expected_request->first);
+            EXPECT_EQ(request.request->request_id, expected_request->first);
             EXPECT_EQ(request.num_scheduled_tokens, expected_request->second);
             EXPECT_GT(request.num_scheduled_tokens, 0);
-            EXPECT_TRUE(request_ids.insert(request.request_id).second);
+            EXPECT_TRUE(request_ids.insert(request.request->request_id).second);
             total += request.num_scheduled_tokens;
             ++expected_request;
         }
@@ -114,7 +116,7 @@ TEST_F(SchedulerTest, SchedulesRunningRequestsBeforeWaitingExactlyOnce) {
     expect_output(scheduler, scheduler.schedule(), {{1, 1}, {2, 1}});
     EXPECT_FALSE(cache.request_blocks(waiting).has_value());
     ASSERT_EQ(scheduler._waiting.size(), 1);
-    EXPECT_EQ(scheduler._waiting.front().request_id, 3);
+    EXPECT_EQ(scheduler._waiting.front()->request_id, 3);
 }
 
 TEST_F(SchedulerTest, RespectsRunningRequestLimit) {
@@ -126,7 +128,7 @@ TEST_F(SchedulerTest, RespectsRunningRequestLimit) {
     expect_output(scheduler, scheduler.schedule(), {{1, 1}, {2, 1}});
     EXPECT_EQ(scheduler._running.size(), 2);
     ASSERT_EQ(scheduler._waiting.size(), 1);
-    EXPECT_EQ(scheduler._waiting.front().request_id, 3);
+    EXPECT_EQ(scheduler._waiting.front()->request_id, 3);
     EXPECT_EQ(cache.num_free_blocks(), 2);
 }
 
@@ -152,7 +154,7 @@ TEST_F(SchedulerTest, SchedulesOnlyUncachedPrefixTokens) {
     ASSERT_EQ(block_ids.size(), 3);
     EXPECT_EQ(block_ids[0], cached_ids[0]);
     EXPECT_EQ(block_ids[1], cached_ids[1]);
-    EXPECT_EQ(scheduler._running.front().num_computed_tokens, 8);
+    EXPECT_EQ(scheduler._running.front()->num_computed_tokens, 8);
     EXPECT_EQ(cache.num_free_blocks(), 1);
 }
 
@@ -175,7 +177,7 @@ TEST_F(SchedulerTest, RollsBackFailedWaitingAllocationAndRetries) {
     EXPECT_FALSE(small_cache.request_blocks(request).has_value());
     EXPECT_EQ(small_cache.num_free_blocks(), 1);
     ASSERT_EQ(scheduler._waiting.size(), 1);
-    EXPECT_EQ(scheduler._waiting.front().num_computed_tokens, 0);
+    EXPECT_EQ(scheduler._waiting.front()->num_computed_tokens, 0);
 
     small_cache.free_request(blocker);
 
@@ -200,10 +202,10 @@ TEST_F(SchedulerTest, PreemptsTailAndDefersWaitingUntilNextStep) {
     EXPECT_EQ(small_cache.num_free_blocks(), 1);
     ASSERT_EQ(scheduler._running.size(), 1);
     ASSERT_EQ(scheduler._waiting.size(), 2);
-    EXPECT_EQ(scheduler._waiting.front().request_id, 2);
-    EXPECT_EQ(scheduler._waiting.front().num_computed_tokens, 0);
-    EXPECT_EQ(scheduler._waiting.front().token_ids, tail.token_ids);
-    EXPECT_EQ(scheduler._waiting.back().request_id, 3);
+    EXPECT_EQ(scheduler._waiting.front()->request_id, 2);
+    EXPECT_EQ(scheduler._waiting.front()->num_computed_tokens, 0);
+    EXPECT_EQ(scheduler._waiting.front()->token_ids, tail.token_ids);
+    EXPECT_EQ(scheduler._waiting.back()->request_id, 3);
 }
 
 TEST_F(SchedulerTest, SelfPreemptionPreservesPreviouslyScheduledRequests) {
@@ -220,8 +222,8 @@ TEST_F(SchedulerTest, SelfPreemptionPreservesPreviouslyScheduledRequests) {
     EXPECT_EQ(small_cache.num_free_blocks(), 1);
     ASSERT_EQ(scheduler._running.size(), 1);
     ASSERT_EQ(scheduler._waiting.size(), 1);
-    EXPECT_EQ(scheduler._waiting.front().request_id, 2);
-    EXPECT_EQ(scheduler._waiting.front().num_computed_tokens, 0);
+    EXPECT_EQ(scheduler._waiting.front()->request_id, 2);
+    EXPECT_EQ(scheduler._waiting.front()->num_computed_tokens, 0);
 }
 
 TEST_F(SchedulerTest, SkipsRunningRequestsWithoutPendingTokens) {
