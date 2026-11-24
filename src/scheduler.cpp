@@ -29,16 +29,31 @@ bool Scheduler::add_request(Request request) {
         request.num_prompt_tokens != request.token_ids.size()) {
         return false;
     }
+
     request.status = RequestStatus::WAITING;
-    _waiting.push_back(std::make_shared<Request>(std::move(request)));
+    request.num_computed_tokens = 0;
+    auto [it, inserted] =
+        _requests.try_emplace(request.request_id, std::move(request));
+
+    if (!inserted) {
+        throw std::runtime_error("RequestID already exists");
+    }
+
+    try {
+        _waiting.push_back(it->second.request_id);
+    } catch (...) {
+        _requests.erase(it);
+        throw;
+    }
+
     return true;
 }
 
 ScheduledRequest
-Scheduler::create_scheduled_request(const std::shared_ptr<Request> &request,
+Scheduler::create_scheduled_request(const Request &request,
                                     size_t num_scheduled_tokens) const {
     std::optional<std::span<kv_cache::BlockID>> block_ids =
-        _kv_cache_manager.request_blocks(*request);
+        _kv_cache_manager.request_blocks(request);
     if (!block_ids.has_value()) {
         // not always necessary, reserve will always add new request to map
         // requests in running queue is assured to already exist in
@@ -47,9 +62,14 @@ Scheduler::create_scheduled_request(const std::shared_ptr<Request> &request,
             "Request in running queue must exists in Request map");
     }
 
+    auto scheduled_token_start =
+        request.token_ids.begin() + request.num_computed_tokens;
     ScheduledRequest scheduled_request = ScheduledRequest{
-        .request = request,
-        .num_scheduled_tokens = num_scheduled_tokens,
+        .request_id = request.request_id,
+        .scheduled_token_ids = std::vector<kv_cache::TokenID>(
+            scheduled_token_start,
+            scheduled_token_start + num_scheduled_tokens),
+        .scheduled_start_position = request.num_computed_tokens,
         .block_ids = std::vector<kv_cache::BlockID>(block_ids.value().begin(),
                                                     block_ids.value().end())};
     return scheduled_request;
@@ -64,13 +84,14 @@ void Scheduler::cleanup_reqests() {
     // clean up terminated and finished requests in running, waiting queue
     size_t index = 0;
     while (index < _running.size()) {
-        Request &request = *_running.at(index);
+        Request &request = get_request_by_id(_running.at(index));
         if (request.status == RequestStatus::FINISHED ||
             request.status == RequestStatus::TERMINATED) {
             finish_request(request);
             // free blocks, remove from queue
             _kv_cache_manager.free_request(request);
             _running.erase(_running.begin() + index);
+            _requests.erase(request.request_id);
         } else {
             index += 1;
         }
@@ -78,12 +99,13 @@ void Scheduler::cleanup_reqests() {
 
     index = 0;
     while (index < _waiting.size()) {
-        Request &request = *_waiting.at(index);
+        Request &request = get_request_by_id(_waiting.at(index));
         if (request.status == RequestStatus::FINISHED ||
             request.status == RequestStatus::TERMINATED) {
             // free blocks, remove from queue
             _kv_cache_manager.free_request(request);
             _waiting.erase(_waiting.begin() + index);
+            _requests.erase(request.request_id);
         } else {
             index += 1;
         }
@@ -121,7 +143,7 @@ SchedulerOutput Scheduler::schedule() {
         // chunked prefill: token_ids.size() - computed_tokens > 1
         // limited by chunked prefill maximum tokens, and token budget
 
-        Request &request = *_running.at(index);
+        Request &request = get_request_by_id(_running.at(index));
         if (request.status != RequestStatus::RUNNING) {
             throw std::runtime_error(
                 "Active requests in running queue must have status running");
@@ -146,7 +168,7 @@ SchedulerOutput Scheduler::schedule() {
         while (!_kv_cache_manager.reserve(request, num_target_tokens)) {
             // reserve unsuccessful, no free blocks available
             // preempt requests, FCFS pop from last
-            Request &preempted_request = *_running.back();
+            Request &preempted_request = get_request_by_id(_running.back());
 
             _kv_cache_manager.free_request(preempted_request);
             preempted_request.num_computed_tokens = 0;
@@ -155,7 +177,7 @@ SchedulerOutput Scheduler::schedule() {
             // pop from running queue and add to waiting
             // std::move avoid copying
             preempted_request.status = RequestStatus::WAITING;
-            _waiting.push_front(std::move(_running.back()));
+            _waiting.push_front(_running.back());
             _running.pop_back();
             did_preempt = true;
 
@@ -176,7 +198,7 @@ SchedulerOutput Scheduler::schedule() {
         remaining_token_budget -= num_scheduled_tokens;
 
         ScheduledRequest scheduled_request =
-            create_scheduled_request(_running.at(index), num_scheduled_tokens);
+            create_scheduled_request(request, num_scheduled_tokens);
 
         // add to scheduler output
         scheduler_output.scheduled_requests.push_back(
@@ -192,7 +214,7 @@ SchedulerOutput Scheduler::schedule() {
     while (!did_preempt && !_waiting.empty() &&
            _running.size() < _spec.max_num_running_reqs &&
            remaining_token_budget > 0) {
-        Request &new_request = *_waiting.front();
+        Request &new_request = get_request_by_id(_waiting.front());
         // comparing block hashes, no gpu workload
         if (new_request.status != RequestStatus::WAITING) {
             throw std::runtime_error(
@@ -211,8 +233,8 @@ SchedulerOutput Scheduler::schedule() {
         if (_kv_cache_manager.reserve(new_request, num_target_tokens)) {
             // reserve successful
             // add to running queue
-            ScheduledRequest scheduled_request = create_scheduled_request(
-                _waiting.front(), num_scheduled_tokens);
+            ScheduledRequest scheduled_request =
+                create_scheduled_request(new_request, num_scheduled_tokens);
 
             // add to scheduler output
             scheduler_output.scheduled_requests.push_back(
@@ -221,7 +243,7 @@ SchedulerOutput Scheduler::schedule() {
             remaining_token_budget -= num_scheduled_tokens;
 
             new_request.status = RequestStatus::RUNNING;
-            _running.push_back(std::move(_waiting.front()));
+            _running.push_back(_waiting.front());
             _waiting.pop_front();
         } else {
             // no available kv blocks, release request
@@ -234,8 +256,9 @@ SchedulerOutput Scheduler::schedule() {
     return scheduler_output;
 }
 
-void Scheduler::update_from_model_output(const model::ModelOutput &model_output,
-                                         SchedulerOutput &scheduler_output) {
+void Scheduler::update_from_model_output(
+    const model::ModelOutput &model_output,
+    const SchedulerOutput &scheduler_output) {
     // suppose 1 sampled token per request
     if (scheduler_output.scheduled_requests.size() !=
         model_output.sampled_tokens.size()) {
@@ -245,11 +268,12 @@ void Scheduler::update_from_model_output(const model::ModelOutput &model_output,
 
     size_t index = 0;
     while (index < scheduler_output.scheduled_requests.size()) {
-        ScheduledRequest &scheduled_request =
+        const ScheduledRequest &scheduled_request =
             scheduler_output.scheduled_requests.at(index);
-        Request &request = *scheduled_request.request;
+        Request &request = get_request_by_id(scheduled_request.request_id);
         // update num computed tokens
-        request.num_computed_tokens += scheduled_request.num_scheduled_tokens;
+        request.num_computed_tokens +=
+            scheduled_request.scheduled_token_ids.size();
 
         if (request.num_computed_tokens == request.token_ids.size()) {
             // update tokens for decode request
