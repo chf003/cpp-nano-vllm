@@ -90,8 +90,9 @@ void Scheduler::cleanup_reqests() {
     }
 }
 bool Scheduler::is_request_finished(const Request &request) const {
-    // determine if sampled token is eos token, skip for now
-    // or budget reached, skip for now
+    // TODO: determine if sampled token is eos token
+    // TODO: add budget condition, check generated tokens limit,
+    // prompt + generated tokens limit to avoid occupying the whole kv cache
     // or max kv cache limit reached
     if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens()) {
         return true;
