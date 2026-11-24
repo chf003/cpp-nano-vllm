@@ -73,6 +73,11 @@ const std::byte *CPUBuffer::data() const noexcept {
 
 // Session
 CPUSession::CPUSession() {}
+
+void CPUSession::synchronize() {
+    // suppose cpu kernels are already synchronized
+    return;
+}
 std::vector<KernelTiming> CPUSession::collect_kernel_timing() {
     std::vector<KernelTiming> kernel_timings;
     kernel_timings.reserve(this->_kernel_timing.size());
@@ -94,6 +99,7 @@ std::unique_ptr<Buffer> CPUBackend::allocate(size_t byte_size) {
 std::unique_ptr<Session> CPUBackend::create_session() {
     return std::make_unique<CPUSession>();
 }
+
 MemoryInfo CPUBackend::memory_info() const {
     // TODO: replace with backend config
     // cpu use predefined hard limit

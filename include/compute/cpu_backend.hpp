@@ -58,6 +58,7 @@ class CPUSession : public Session {
 
     void add(const Tensor &a, const Tensor &b, Tensor &out) override;
     std::vector<KernelTiming> collect_kernel_timing() override;
+    void synchronize() override;
 
   private:
     std::vector<CPUKernelTiming> _kernel_timing;
