@@ -55,6 +55,11 @@ Scheduler::create_scheduled_request(const std::shared_ptr<Request> &request,
     return scheduled_request;
 }
 
+void Scheduler::finish_request(Request &request) {
+    // TODO: return sampled output to client
+    // retrun from prompt tokens onwards
+    return;
+}
 void Scheduler::cleanup_reqests() {
     // clean up terminated and finished requests in running, waiting queue
     size_t index = 0;
@@ -62,6 +67,7 @@ void Scheduler::cleanup_reqests() {
         Request &request = *_running.at(index);
         if (request.status == RequestStatus::FINISHED ||
             request.status == RequestStatus::TERMINATED) {
+            finish_request(request);
             // free blocks, remove from queue
             _kv_cache_manager.free_request(request);
             _running.erase(_running.begin() + index);
@@ -83,9 +89,21 @@ void Scheduler::cleanup_reqests() {
         }
     }
 }
+bool Scheduler::is_request_finished(const Request &request) const {
+    // determine if sampled token is eos token, skip for now
+    // or budget reached, skip for now
+    // or max kv cache limit reached
+    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens()) {
+        return true;
+    }
+    return false;
+}
 
 SchedulerOutput Scheduler::schedule() {
     // core logic of scheduler
+
+    // ensure terminated and finished request cleanup
+    cleanup_reqests();
 
     size_t remaining_token_budget = _spec.max_num_batch_tokens;
     SchedulerOutput scheduler_output =
@@ -192,8 +210,8 @@ SchedulerOutput Scheduler::schedule() {
         if (_kv_cache_manager.reserve(new_request, num_target_tokens)) {
             // reserve successful
             // add to running queue
-            ScheduledRequest scheduled_request =
-                create_scheduled_request(_waiting.front(), num_scheduled_tokens);
+            ScheduledRequest scheduled_request = create_scheduled_request(
+                _waiting.front(), num_scheduled_tokens);
 
             // add to scheduler output
             scheduler_output.scheduled_requests.push_back(
@@ -217,15 +235,45 @@ SchedulerOutput Scheduler::schedule() {
 
 void Scheduler::update_from_model_output(const model::ModelOutput &model_output,
                                          SchedulerOutput &scheduler_output) {
-    // check total tokens
-    if (scheduler_output.total_scheduled_tokens !=
+    // suppose 1 sampled token per request
+    if (scheduler_output.scheduled_requests.size() !=
         model_output.sampled_tokens.size()) {
         throw std::runtime_error(
             "Sampled tokens size not match scheduled target tokens");
     }
 
-    for (ScheduledRequest &request : scheduler_output.scheduled_requests) {
+    size_t index = 0;
+    while (index < scheduler_output.scheduled_requests.size()) {
+        ScheduledRequest &scheduled_request =
+            scheduler_output.scheduled_requests.at(index);
+        Request &request = *scheduled_request.request;
+        // update num computed tokens
+        request.num_computed_tokens += scheduled_request.num_scheduled_tokens;
+
+        if (request.num_computed_tokens == request.token_ids.size()) {
+            // update tokens for decode request
+            // suppose only 1 sampled tokens for each request
+            kv_cache::TokenID token_id = model_output.sampled_tokens[index];
+            request.token_ids.push_back(token_id);
+
+            // check if request finished
+            // if finished, release request, status -> finished
+            if (is_request_finished(request)) {
+                // remove from queue and cache later
+                request.status = RequestStatus::FINISHED;
+            }
+        }
+
+        // cache new computed tokens
+        // physical kv caches already written
+        // virtual kv block requires hash update
+        _kv_cache_manager.cache_computed_blocks(request);
+
+        index += 1;
     }
+
+    // cleanup terminated and finished requests
+    cleanup_reqests();
 }
 
 } // namespace scheduler

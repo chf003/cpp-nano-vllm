@@ -40,7 +40,9 @@ class Scheduler {
     ScheduledRequest
     create_scheduled_request(const std::shared_ptr<Request> &request,
                              size_t num_scheduled_tokens) const;
+    bool is_request_finished(const Request &request) const;
     void cleanup_reqests();
+    void finish_request(Request &request);
 };
 
 } // namespace scheduler
