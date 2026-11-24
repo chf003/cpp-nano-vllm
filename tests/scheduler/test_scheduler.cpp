@@ -1,5 +1,6 @@
 #include "compute/cpu_backend.hpp"
 #include "kv_cache/kv_cache.hpp"
+#include "model/model_output.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler.hpp"
 #include "gtest/gtest.h"
@@ -7,6 +8,7 @@
 #include <initializer_list>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -232,6 +234,185 @@ TEST_F(SchedulerTest, SkipsRunningRequestsWithoutPendingTokens) {
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(2, 4), 3));
 
     expect_output(scheduler, scheduler.schedule(), {{2, 1}});
+}
+
+TEST_F(SchedulerTest, UpdateRejectsMismatchedSampleCountsWithoutMutation) {
+    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 3)));
+    ASSERT_TRUE(scheduler.add_request(make_request(2, 2)));
+    auto output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 2);
+
+    for (const model::ModelOutput &model_output :
+         {model::ModelOutput{{101}}, model::ModelOutput{{101, 202, 303}}}) {
+        SCOPED_TRACE(model_output.sampled_tokens.size());
+        EXPECT_THROW(scheduler.update_from_model_output(model_output, output),
+                     std::runtime_error);
+
+        ASSERT_EQ(scheduler._running.size(), 2);
+        EXPECT_TRUE(scheduler._waiting.empty());
+        EXPECT_EQ(cache.num_free_blocks(), 2);
+        for (size_t i = 0; i < output.scheduled_requests.size(); ++i) {
+            const auto &scheduled = output.scheduled_requests[i];
+            const auto &request = *scheduled.request;
+            EXPECT_EQ(request.num_computed_tokens, 0);
+            EXPECT_EQ(request.status, scheduler::RequestStatus::RUNNING);
+            EXPECT_EQ(scheduler._running[i], scheduled.request);
+            const auto blocks = cache.request_blocks(request);
+            ASSERT_TRUE(blocks.has_value());
+            EXPECT_EQ(std::vector<kv_cache::BlockID>(blocks->begin(),
+                                                    blocks->end()),
+                      scheduled.block_ids);
+        }
+        EXPECT_EQ(output.scheduled_requests[0].request->token_ids,
+                  (std::vector<kv_cache::TokenID>{1, 1, 1}));
+        EXPECT_EQ(output.scheduled_requests[1].request->token_ids,
+                  (std::vector<kv_cache::TokenID>{2, 2}));
+    }
+}
+
+TEST_F(SchedulerTest, UpdateAdvancesPartialPrefillWithoutAppendingSample) {
+    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 7)));
+    auto output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 4);
+    const auto request = output.scheduled_requests[0].request;
+
+    scheduler.update_from_model_output(model::ModelOutput{{101}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 4);
+    EXPECT_EQ(request->token_ids, std::vector<kv_cache::TokenID>(7, 1));
+    EXPECT_EQ(request->num_prompt_tokens, 7);
+    EXPECT_EQ(request->status, scheduler::RequestStatus::RUNNING);
+}
+
+TEST_F(SchedulerTest, UpdateCompletesPrefillAndAdvancesDecode) {
+    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 7)));
+    auto output = scheduler.schedule();
+    scheduler.update_from_model_output(model::ModelOutput{{101}}, output);
+
+    output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 3);
+    const auto request = output.scheduled_requests[0].request;
+
+    scheduler.update_from_model_output(model::ModelOutput{{202}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 7);
+    EXPECT_EQ(request->token_ids,
+              (std::vector<kv_cache::TokenID>{1, 1, 1, 1, 1, 1, 1, 202}));
+    EXPECT_EQ(request->num_prompt_tokens, 7);
+    EXPECT_EQ(request->status, scheduler::RequestStatus::RUNNING);
+
+    output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 1);
+    scheduler.update_from_model_output(model::ModelOutput{{303}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 8);
+    EXPECT_EQ(request->token_ids,
+              (std::vector<kv_cache::TokenID>{1, 1, 1, 1, 1, 1, 1, 202, 303}));
+    EXPECT_EQ(request->num_prompt_tokens, 7);
+    EXPECT_EQ(request->status, scheduler::RequestStatus::RUNNING);
+}
+
+TEST_F(SchedulerTest, UpdateKeepsSamplesAlignedInMixedBatch) {
+    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 7)));
+    ASSERT_TRUE(scheduler.add_request(make_request(2, 2)));
+    ASSERT_TRUE(scheduler.add_request(make_request(3, 1)));
+    auto output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 2);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 4);
+    ASSERT_EQ(output.scheduled_requests[1].num_scheduled_tokens, 2);
+    const auto first = output.scheduled_requests[0].request;
+    const auto second = output.scheduled_requests[1].request;
+
+    scheduler.update_from_model_output(model::ModelOutput{{101, 202}}, output);
+
+    EXPECT_EQ(first->num_computed_tokens, 4);
+    EXPECT_EQ(first->token_ids, std::vector<kv_cache::TokenID>(7, 1));
+    EXPECT_EQ(first->status, scheduler::RequestStatus::RUNNING);
+    EXPECT_EQ(second->num_computed_tokens, 2);
+    EXPECT_EQ(second->token_ids, (std::vector<kv_cache::TokenID>{2, 2, 202}));
+    EXPECT_EQ(second->status, scheduler::RequestStatus::RUNNING);
+    ASSERT_EQ(scheduler._waiting.size(), 1);
+    EXPECT_EQ(scheduler._waiting.front()->num_computed_tokens, 0);
+    EXPECT_EQ(scheduler._waiting.front()->token_ids,
+              (std::vector<kv_cache::TokenID>{3}));
+    EXPECT_EQ(scheduler._waiting.front()->status,
+              scheduler::RequestStatus::WAITING);
+}
+
+TEST_F(SchedulerTest, UpdatePublishesOnlyFullyComputedCacheBlocks) {
+    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 3)));
+    auto output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    const auto request = output.scheduled_requests[0].request;
+
+    scheduler.update_from_model_output(model::ModelOutput{{101}}, output);
+
+    // The sampled token fills the token list's block, but has no KV yet.
+    ASSERT_EQ(request->token_ids.size(), 4);
+    EXPECT_EQ(request->num_computed_tokens, 3);
+    scheduler::Request probe{.request_id = 2,
+                             .token_ids = {1, 1, 1, 101, 9},
+                             .num_prompt_tokens = 5};
+    EXPECT_EQ(cache.reuse_cached_blocks(probe), 0);
+    cache.free_request(probe);
+
+    output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 1);
+    scheduler.update_from_model_output(model::ModelOutput{{202}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 4);
+    EXPECT_EQ(cache.reuse_cached_blocks(probe), 4);
+    const auto blocks = cache.request_blocks(probe);
+    ASSERT_TRUE(blocks.has_value());
+    EXPECT_EQ(std::vector<kv_cache::BlockID>(blocks->begin(), blocks->end()),
+              output.scheduled_requests[0].block_ids);
+    cache.free_request(probe);
+}
+
+TEST_F(SchedulerTest, UpdateFinishesAtCapacityAndReleasesRequest) {
+    scheduler::Scheduler scheduler{cache, {16, 1, 16}};
+    ASSERT_TRUE(scheduler.add_request(make_request(1, 14)));
+    auto output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 14);
+    const auto request = output.scheduled_requests[0].request;
+
+    scheduler.update_from_model_output(model::ModelOutput{{101}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 14);
+    ASSERT_EQ(request->token_ids.size(), 15);
+    EXPECT_EQ(request->token_ids.back(), 101);
+    EXPECT_EQ(request->status, scheduler::RequestStatus::RUNNING);
+    ASSERT_EQ(scheduler._running.size(), 1);
+    EXPECT_EQ(scheduler._running.front(), request);
+    EXPECT_TRUE(cache.request_blocks(*request).has_value());
+    EXPECT_EQ(cache.num_free_blocks(), 0);
+
+    output = scheduler.schedule();
+    ASSERT_EQ(output.scheduled_requests.size(), 1);
+    ASSERT_EQ(output.scheduled_requests[0].num_scheduled_tokens, 1);
+    scheduler.update_from_model_output(model::ModelOutput{{202}}, output);
+
+    EXPECT_EQ(request->num_computed_tokens, 15);
+    auto expected_tokens = std::vector<kv_cache::TokenID>(14, 1);
+    expected_tokens.push_back(101);
+    expected_tokens.push_back(202);
+    EXPECT_EQ(request->token_ids, expected_tokens);
+    EXPECT_EQ(request->num_prompt_tokens, 14);
+    EXPECT_EQ(request->status, scheduler::RequestStatus::FINISHED);
+    EXPECT_TRUE(scheduler._running.empty());
+    EXPECT_TRUE(scheduler._waiting.empty());
+    EXPECT_FALSE(cache.request_blocks(*request).has_value());
+    EXPECT_EQ(cache.num_free_blocks(), 4);
 }
 
 } // namespace
