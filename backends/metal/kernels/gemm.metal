@@ -1,0 +1,56 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// transpose flag, t = transposed, n = normal
+// TODO: use template
+
+// A^T B
+// A^T: M * K -> A: K*M
+// B: K * N
+// Output: M * N
+kernel void
+mm_tn(device const float *A [[buffer(0)]], device const float *B [[buffer(1)]],
+      device float *Output [[buffer(2)]], constant uint &M [[buffer(3)]],
+      constant uint &K [[buffer(4)]], constant uint &N [[buffer(5)]],
+      constant uint &Tile [[buffer(6)]],
+      uint3 threadIdx [[thread_position_in_threadgroup]],
+      uint3 blockIdx [[threadgroup_position_in_grid]],
+      threadgroup float *sA [[threadgroup(0)]],
+      threadgroup float *sB [[threadgroup(1)]]) {
+    // row, col in output matrix
+    // blockDim = (Tile, Tile)
+    uint tx = threadIdx.x, ty = threadIdx.y;
+    uint row = blockIdx.y * Tile + threadIdx.y;
+    uint col = blockIdx.x * Tile + threadIdx.x;
+
+    float acc = 0.0f;
+    for (uint base = 0; base < K; base += Tile) {
+        uint k = base + threadIdx.y;
+        // load sA
+        // [row, k] in A^T -> [k, row] in A
+        // make sure tx load continuous memory
+        uint acol = blockIdx.y * Tile + threadIdx.x;
+        sA[ty * Tile + tx] = (k < K && acol < M) ? A[k * M + acol] : 0.0f;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        // load sB
+        // [k, col] in B
+        // tx is always the col
+        uint bcol = blockIdx.x * Tile + threadIdx.x;
+        sB[ty * Tile + tx] = (k < K && bcol < N) ? B[k * N + bcol] : 0.0f;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        // compute tile matrix multiplication
+        // add to acc
+        for (uint i = 0; i < Tile; i++) {
+            // sA [i, row] * sB [i, col]
+            acc += sA[i * Tile + ty] * sB[i * Tile + tx];
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // write to Output
+    if (row < M && col < N) {
+        Output[row * N + col] = acc;
+    }
+}
