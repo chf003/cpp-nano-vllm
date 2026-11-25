@@ -59,7 +59,7 @@ EngineSpec EngineSpec::from_yaml(const YAML::Node &node) {
 
     spec.kv_cache_spec = kv_cache::KVCacheSpec::from_yaml(node["kv_cache"]);
     spec.backend_spec = compute::BackendSpec::from_yaml(node["backend"]);
-    spec.model_spec = models::ModelSpec::from_yaml(node["model"]);
+    spec.model_spec = model::ModelSpec::from_yaml(node["model"]);
     // optional config
     spec.scheduler_spec =
         node["scheduler"]
@@ -122,7 +122,7 @@ KVCacheSpec KVCacheSpec::from_yaml(const YAML::Node &node) {
 
 } // namespace kv_cache
 
-namespace models {
+namespace model {
 
 ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
     if (!node.IsMap()) {
@@ -130,6 +130,9 @@ ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
     }
 
     ModelSpec spec{};
+    if (node["model_name"]) {
+        spec.model_name = node["model_name"].as<std::string>();
+    }
     if (node["model_weight_bytes"]) {
         spec.model_weight_bytes = positive_size(node, "model_weight_bytes");
     }
@@ -137,7 +140,7 @@ ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
     return spec;
 }
 
-} // namespace models
+} // namespace model
 
 namespace scheduler {
 SchedulerSpec SchedulerSpec::from_yaml(const YAML::Node &node) {

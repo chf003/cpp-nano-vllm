@@ -1,7 +1,7 @@
 #include "scheduler/scheduler.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
-#include "model/model_output.hpp"
+#include "model/model_types.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler_spec.hpp"
 #include <algorithm>
@@ -17,7 +17,11 @@ namespace scheduler {
 
 Scheduler::Scheduler(kv_cache::KVCacheManager &kv_cache_manager,
                      SchedulerSpec spec)
-    : _kv_cache_manager(kv_cache_manager), _spec(spec) {}
+    : _kv_cache_manager(kv_cache_manager), _spec(spec) {
+    if (_spec.max_chunked_prefill_tokens == 0) {
+        throw std::invalid_argument("max chunked prefill tokens must not be 0");
+    }
+}
 
 bool Scheduler::add_request(Request request) {
     // new request adds to waiting queue

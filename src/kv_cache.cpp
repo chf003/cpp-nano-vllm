@@ -19,9 +19,9 @@
 namespace kv_cache {
 
 /**  KV Cache Storage */
-KVCacheStorage::KVCacheStorage(KVCacheSpec &spec, compute::Backend &backend,
+KVCacheStorage::KVCacheStorage(KVCacheSpec spec, compute::Backend &backend,
                                size_t num_blocks)
-    : _num_blocks(num_blocks) {
+    : _num_blocks(num_blocks), _spec(spec) {
     // bytes boundary would be validaed in buffer initialization
     if (spec.num_layers == 0) {
         throw std::invalid_argument("Must have at least 1 layer");

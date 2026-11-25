@@ -15,12 +15,13 @@ namespace kv_cache {
 
 class KVCacheStorage {
   public:
-    explicit KVCacheStorage(KVCacheSpec &spec, compute::Backend &backend,
+    explicit KVCacheStorage(KVCacheSpec spec, compute::Backend &backend,
                             size_t num_blocks);
     compute::Tensor get_block(size_t layer_id, size_t block_id) const;
     compute::Tensor get_key_block(size_t layer_id, size_t block_id) const;
     compute::Tensor get_value_block(size_t layer_id, size_t block_id) const;
     compute::Tensor get_layer(size_t layer_id) const;
+    const KVCacheSpec &spec() const { return _spec; }
 
     size_t num_blocks() const noexcept { return _num_blocks; }
 
@@ -29,6 +30,7 @@ class KVCacheStorage {
     // 0 = key, 1 = value
     std::vector<compute::Tensor> _layers;
     size_t _num_blocks;
+    KVCacheSpec _spec;
 };
 
 // KV cache manager: owns kv cache storage,

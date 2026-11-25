@@ -2,7 +2,7 @@
 
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
-#include "model/model_output.hpp"
+#include "model/model_types.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler_spec.hpp"
 #include <cstddef>

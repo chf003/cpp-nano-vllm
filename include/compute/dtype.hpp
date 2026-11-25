@@ -12,6 +12,8 @@ enum class DType {
     Float32,
     Int32,
     Uint8,
+    Uint64,
+    Uint32,
 };
 
 inline std::size_t dtype_bytes(DType dtype) {
@@ -22,6 +24,10 @@ inline std::size_t dtype_bytes(DType dtype) {
         return 4;
     case DType::Uint8:
         return 1;
+    case DType::Uint32:
+        return 4;
+    case DType::Uint64:
+        return 8;
     }
     throw std::invalid_argument("Unknown DType");
 };
@@ -34,6 +40,10 @@ inline std::string_view dtype_name(DType dtype) {
         return "i32";
     case DType::Uint8:
         return "u8";
+    case DType::Uint32:
+        return "u32";
+    case DType::Uint64:
+        return "u64";
     }
     throw std::invalid_argument("Unknown DType");
 };
@@ -45,6 +55,10 @@ inline DType dtype_from_string(std::string_view dtype) {
         return DType::Int32;
     } else if (dtype == "u8") {
         return DType::Uint8;
+    } else if (dtype == "u32") {
+        return DType::Uint32;
+    } else if (dtype == "u64") {
+        return DType::Uint64;
     } else {
         throw std::invalid_argument("Invalid data type");
     }
@@ -62,6 +76,14 @@ template <> struct DTypeMap<DType::Int32> {
 
 template <> struct DTypeMap<DType::Uint8> {
     using type = uint8_t;
+};
+
+template <> struct DTypeMap<DType::Uint32> {
+    using type = uint32_t;
+};
+
+template <> struct DTypeMap<DType::Uint64> {
+    using type = uint64_t;
 };
 
 // type = customized type name
@@ -119,6 +141,14 @@ void dispatch_dtype(DType dtype, F &&fn, Args &&...args) {
 
     case DType::Uint8:
         std::forward<F>(fn).template operator()<DType::Uint8>(
+            std::forward<Args>(args)...);
+        return;
+    case DType::Uint32:
+        std::forward<F>(fn).template operator()<DType::Uint32>(
+            std::forward<Args>(args)...);
+        return;
+    case compute::DType::Uint64:
+        std::forward<F>(fn).template operator()<DType::Uint64>(
             std::forward<Args>(args)...);
         return;
     }

@@ -1,6 +1,6 @@
 #include "compute/cpu_backend.hpp"
 #include "kv_cache/kv_cache.hpp"
-#include "model/model_output.hpp"
+#include "model/model_types.hpp"
 #include "scheduler/request.hpp"
 #include "scheduler/scheduler.hpp"
 #include "gtest/gtest.h"
@@ -39,7 +39,8 @@ class SchedulerTest : public ::testing::Test {
         }
         const auto request_id = request.request_id;
         const bool inserted =
-            scheduler._requests.try_emplace(request_id, std::move(request)).second;
+            scheduler._requests.try_emplace(request_id, std::move(request))
+                .second;
         if (!inserted) {
             return false;
         }
@@ -163,7 +164,8 @@ TEST_F(SchedulerTest, SchedulesOnlyUncachedPrefixTokens) {
     ASSERT_EQ(scheduled.block_ids.size(), 3);
     EXPECT_EQ(scheduled.block_ids[0], cached_ids[0]);
     EXPECT_EQ(scheduled.block_ids[1], cached_ids[1]);
-    EXPECT_EQ(scheduler._requests.at(request.request_id).num_computed_tokens, 8);
+    EXPECT_EQ(scheduler._requests.at(request.request_id).num_computed_tokens,
+              8);
     EXPECT_EQ(cache.num_free_blocks(), 1);
 }
 
@@ -187,7 +189,8 @@ TEST_F(SchedulerTest, RollsBackFailedWaitingAllocationAndRetries) {
     EXPECT_EQ(small_cache.num_free_blocks(), 1);
     ASSERT_EQ(scheduler._waiting.size(), 1);
     EXPECT_EQ(scheduler._waiting.front(), request.request_id);
-    EXPECT_EQ(scheduler._requests.at(request.request_id).num_computed_tokens, 0);
+    EXPECT_EQ(scheduler._requests.at(request.request_id).num_computed_tokens,
+              0);
 
     small_cache.free_request(blocker);
 
@@ -269,9 +272,9 @@ TEST_F(SchedulerTest, UpdateRejectsMismatchedSampleCountsWithoutMutation) {
             EXPECT_EQ(scheduler._running[i], scheduled.request_id);
             const auto blocks = cache.request_blocks(request);
             ASSERT_TRUE(blocks.has_value());
-            EXPECT_EQ(std::vector<kv_cache::BlockID>(blocks->begin(),
-                                                    blocks->end()),
-                      scheduled.block_ids);
+            EXPECT_EQ(
+                std::vector<kv_cache::BlockID>(blocks->begin(), blocks->end()),
+                scheduled.block_ids);
         }
         EXPECT_EQ(scheduler._requests.at(1).token_ids,
                   (std::vector<kv_cache::TokenID>{1, 1, 1}));

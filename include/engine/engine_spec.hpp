@@ -18,7 +18,7 @@ struct EngineSpec {
     float kv_cache_memory_utilization = 0.8;
     kv_cache::KVCacheSpec kv_cache_spec;
     compute::BackendSpec backend_spec;
-    models::ModelSpec model_spec;
+    model::ModelSpec model_spec;
     scheduler::SchedulerSpec scheduler_spec;
 
     static EngineSpec from_yaml(const YAML::Node &node);

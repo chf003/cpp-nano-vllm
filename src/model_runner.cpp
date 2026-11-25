@@ -1,0 +1,156 @@
+#include "model/model_runner.hpp"
+#include "compute/backend.hpp"
+#include "compute/dtype.hpp"
+#include "kv_cache/kv_block.hpp"
+#include "kv_cache/kv_cache.hpp"
+#include "kv_cache/kv_cache_spec.hpp"
+#include "model/model_impls/dummy_model.hpp"
+#include "model/model_spec.hpp"
+#include "model/model_types.hpp"
+#include "scheduler/scheduler.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace model {
+
+ModelRunner::ModelRunner(compute::Backend &backend,
+                         kv_cache::KVCacheStorage &storage,
+                         model::ModelSpec model_spec)
+    : _kv_cache_storage(storage), _backend(backend),
+      _model_spec(std::move(model_spec)),
+      _model(create_model(_model_spec, _backend)) {}
+
+ModelInput ModelRunner::prepare_inputs(
+    const scheduler::SchedulerOutput &scheduler_output) {
+
+    // flatten tokens into 1 dim
+    std::vector<uint32_t> input_token_ids(
+        scheduler_output.total_scheduled_tokens);
+    std::vector<uint64_t> positions(scheduler_output.total_scheduled_tokens);
+    std::vector<uint64_t> query_start_loc(
+        scheduler_output.scheduled_requests.size() + 1);
+    std::vector<uint64_t> slot_mapping(scheduler_output.total_scheduled_tokens);
+
+    query_start_loc.back() = scheduler_output.total_scheduled_tokens;
+
+    const kv_cache::KVCacheSpec &kv_cache_spec = _kv_cache_storage.spec();
+
+    // iterate through scheduled requests
+    size_t tokens_acc = 0;
+    for (size_t i = 0; i < scheduler_output.scheduled_requests.size(); i++) {
+
+        const scheduler::ScheduledRequest &scheduled_request =
+            scheduler_output.scheduled_requests[i];
+
+        query_start_loc[i] = uint64_t{tokens_acc};
+        for (size_t token_index = 0;
+             token_index < scheduled_request.scheduled_token_ids.size();
+             token_index += 1) {
+            size_t token_position =
+                scheduled_request.scheduled_start_position + token_index;
+            positions[tokens_acc + token_index] = uint64_t{token_position};
+            input_token_ids[tokens_acc + token_index] =
+                uint32_t{scheduled_request.scheduled_token_ids[token_index]};
+
+            size_t block_index =
+                scheduled_request
+                    .block_ids[token_position / kv_cache_spec.tokens_per_block];
+            size_t physical_slot =
+                block_index * kv_cache_spec.tokens_per_block +
+                token_position % kv_cache_spec.tokens_per_block;
+            slot_mapping[tokens_acc + token_index] = uint64_t{physical_slot};
+        }
+        tokens_acc += scheduled_request.scheduled_token_ids.size();
+    }
+
+    // tensor should be created in model layer
+    // compute::Tensor slot_mapping_tensor = compute::Tensor::empty(
+    //     _backend, {scheduler_output.total_scheduled_tokens},
+    //     compute::DType::Uint64);
+    // slot_mapping_tensor.upload<compute::DType::Uint64>(slot_mapping);
+
+    // create model input
+    return ModelInput{.input_token_ids = std::move(input_token_ids),
+                      .positions = std::move(positions),
+                      .query_start_loc = std::move(query_start_loc),
+                      .slot_mapping = std::move(slot_mapping)};
+}
+
+ModelOutput
+ModelRunner::execute(const scheduler::SchedulerOutput &scheduler_output) {
+    // validate input
+    validate_scheduler_output(scheduler_output);
+
+    // if scheduled requests empty, return empty output
+    if (scheduler_output.scheduled_requests.empty() ||
+        scheduler_output.total_scheduled_tokens == 0) {
+        return ModelOutput{};
+    }
+
+    // prepare model inputs
+    ModelInput model_input = prepare_inputs(scheduler_output);
+    // create session
+    std::unique_ptr<compute::Session> session = _backend.create_session();
+    ModelOutput model_output =
+        _model->forward(model_input, *session, _kv_cache_storage);
+
+    // safe empty synchronize
+    session->synchronize();
+    return model_output;
+}
+
+void ModelRunner::validate_scheduler_output(
+    const scheduler::SchedulerOutput &scheduler_output) {
+    // check scheduler output valid
+    size_t num_total_scheduled_tokens = 0;
+    size_t tokens_per_block = _kv_cache_storage.spec().tokens_per_block;
+
+    for (const scheduler::ScheduledRequest &scheduled_request :
+         scheduler_output.scheduled_requests) {
+        if (scheduled_request.scheduled_token_ids.size() == 0) {
+            throw std::invalid_argument("Request scheduled token size must >0");
+        }
+        num_total_scheduled_tokens +=
+            scheduled_request.scheduled_token_ids.size();
+        // check if blocks valid
+        size_t num_total_request_tokens;
+        if (__builtin_add_overflow(scheduled_request.scheduled_start_position,
+                                   scheduled_request.scheduled_token_ids.size(),
+                                   &num_total_request_tokens)) {
+            throw std::out_of_range("request tokens exceed boundary");
+        }
+
+        if (num_total_request_tokens / tokens_per_block +
+                (num_total_request_tokens % tokens_per_block != 0) >
+            scheduled_request.block_ids.size()) {
+            throw std::invalid_argument("Not enough block reserved");
+        }
+
+        // check block id in range
+        for (const kv_cache::BlockID &block_id : scheduled_request.block_ids) {
+            if (block_id >= _kv_cache_storage.num_blocks()) {
+                throw std::out_of_range("Block ID out of range");
+            }
+        }
+    }
+
+    if (num_total_scheduled_tokens != scheduler_output.total_scheduled_tokens) {
+        throw std::invalid_argument("scheduled tokens numer mismatch");
+    }
+}
+
+std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
+                                             compute::Backend &backend) {
+    // TODO: add model enum
+    if (model_spec.model_name == "dummy") {
+        return std::make_unique<DummyModel>(model_spec, backend);
+    } else {
+        throw std::invalid_argument("Model not supported");
+    }
+}
+
+} // namespace model
