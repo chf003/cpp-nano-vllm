@@ -61,3 +61,13 @@ target_link_libraries(backend PUBLIC
 target_compile_definitions(backend PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
+
+# link dependency for metal_kernel_ops
+target_link_libraries(metal_kernel_ops PUBLIC
+    metal_cpp_runtime tensor_lib
+)
+target_link_libraries(metal_backend PRIVATE
+    metal_kernel_ops
+)
+# ensure build order
+add_dependencies(metal_backend metal_kernels)
