@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 
 namespace YAML {
 class Node;
@@ -18,5 +19,15 @@ struct BackendSpec {
     std::optional<std::filesystem::path> metallib_path;
 
     static BackendSpec from_yaml(const YAML::Node &node);
+    void validate() {
+        if (recommended_working_size_bytes == 0) {
+            throw std::invalid_argument(
+                "recommended working size bytes must >0");
+        }
+
+        if (max_buffer_bytes == 0) {
+            throw std::invalid_argument("max buffer bytes must >0");
+        }
+    }
 };
 } // namespace compute

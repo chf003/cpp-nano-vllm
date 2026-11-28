@@ -1,6 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -35,7 +38,28 @@ struct SchedulerSpec {
     size_t max_num_running_reqs = 16;
     size_t max_chunked_prefill_tokens = 256;
 
+    // speculate from max model sequence length, and kv cache num blocks
+    // TODO: responsibility of engine before passing in to scheduler
+
+    // set at run time
+    // max_seq_len = min(model_max_seq_len, num_cache_blocks * tokens_per_block)
+    size_t max_seq_len = 0;
+
     static SchedulerSpec from_yaml(const YAML::Node &node);
+    void validate() {
+        if (max_num_batch_tokens == 0) {
+            throw std::invalid_argument("batch token budget must >0");
+        }
+        if (max_num_running_reqs == 0) {
+            throw std::invalid_argument("running queue length must >0");
+        }
+        if (max_chunked_prefill_tokens == 0) {
+            throw std::invalid_argument("chunked prefill length must >0");
+        }
+        if (max_seq_len == 0) {
+            throw std::runtime_error("failed to set max model sequence length");
+        }
+    }
 };
 
 } // namespace scheduler

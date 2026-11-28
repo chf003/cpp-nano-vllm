@@ -72,7 +72,8 @@ class SchedulerTest : public ::testing::Test {
 };
 
 TEST_F(SchedulerTest, RejectsInvalidRequestsWithoutAllocatingBlocks) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     auto mismatched = make_request(4, 3);
     mismatched.num_prompt_tokens = 2;
 
@@ -88,7 +89,8 @@ TEST_F(SchedulerTest, RejectsInvalidRequestsWithoutAllocatingBlocks) {
 }
 
 TEST_F(SchedulerTest, RespectsTokenBudgetAndChunkLimit) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 9)));
     ASSERT_TRUE(scheduler.add_request(make_request(2, 3)));
 
@@ -101,7 +103,8 @@ TEST_F(SchedulerTest, RespectsTokenBudgetAndChunkLimit) {
 }
 
 TEST_F(SchedulerTest, RespectsRunningTokenBudgetAndChunkLimit) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(1, 13), 4));
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(2, 7), 4));
 
@@ -114,7 +117,8 @@ TEST_F(SchedulerTest, RespectsRunningTokenBudgetAndChunkLimit) {
 }
 
 TEST_F(SchedulerTest, SchedulesRunningRequestsBeforeWaitingExactlyOnce) {
-    scheduler::Scheduler scheduler{cache, {2, 3, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {2, 3, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(1, 4), 3));
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(2, 4), 3));
     const auto waiting = make_request(3, 1);
@@ -127,7 +131,8 @@ TEST_F(SchedulerTest, SchedulesRunningRequestsBeforeWaitingExactlyOnce) {
 }
 
 TEST_F(SchedulerTest, RespectsRunningRequestLimit) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 1)));
     ASSERT_TRUE(scheduler.add_request(make_request(2, 1)));
     ASSERT_TRUE(scheduler.add_request(make_request(3, 1)));
@@ -149,7 +154,8 @@ TEST_F(SchedulerTest, SchedulesOnlyUncachedPrefixTokens) {
                                                     source_blocks.end());
     cache.free_request(source);
 
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     auto request = make_request(1, 10);
     std::fill_n(request.token_ids.begin(), 8, 9);
     ASSERT_TRUE(scheduler.add_request(request));
@@ -179,7 +185,8 @@ TEST_F(SchedulerTest, RollsBackFailedWaitingAllocationAndRetries) {
     const auto blocker = make_request(8, 4);
     ASSERT_TRUE(small_cache.reserve(blocker, 4));
 
-    scheduler::Scheduler scheduler{small_cache, {4, 2, 4}};
+    scheduler::Scheduler scheduler{
+        small_cache, {4, 2, 4, small_cache.max_cache_tokens()}};
     auto request = make_request(1, 5);
     std::fill_n(request.token_ids.begin(), 4, 9);
     ASSERT_TRUE(scheduler.add_request(request));
@@ -202,7 +209,8 @@ TEST_F(SchedulerTest, RollsBackFailedWaitingAllocationAndRetries) {
 
 TEST_F(SchedulerTest, PreemptsTailAndDefersWaitingUntilNextStep) {
     kv_cache::KVCacheManager small_cache{cache_spec, backend, 3};
-    scheduler::Scheduler scheduler{small_cache, {6, 3, 4}};
+    scheduler::Scheduler scheduler{
+        small_cache, {6, 3, 4, small_cache.max_cache_tokens()}};
     const auto first = make_request(1, 5);
     const auto tail = make_request(2, 8);
     ASSERT_TRUE(seed_running(scheduler, small_cache, first, 4));
@@ -224,7 +232,8 @@ TEST_F(SchedulerTest, PreemptsTailAndDefersWaitingUntilNextStep) {
 
 TEST_F(SchedulerTest, SelfPreemptionPreservesPreviouslyScheduledRequests) {
     kv_cache::KVCacheManager small_cache{cache_spec, backend, 2};
-    scheduler::Scheduler scheduler{small_cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        small_cache, {6, 2, 4, small_cache.max_cache_tokens()}};
     const auto first = make_request(1, 4);
     const auto second = make_request(2, 5);
     ASSERT_TRUE(seed_running(scheduler, small_cache, first, 3));
@@ -241,7 +250,8 @@ TEST_F(SchedulerTest, SelfPreemptionPreservesPreviouslyScheduledRequests) {
 }
 
 TEST_F(SchedulerTest, SkipsRunningRequestsWithoutPendingTokens) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(1, 3), 3));
     ASSERT_TRUE(seed_running(scheduler, cache, make_request(2, 4), 3));
 
@@ -249,7 +259,8 @@ TEST_F(SchedulerTest, SkipsRunningRequestsWithoutPendingTokens) {
 }
 
 TEST_F(SchedulerTest, UpdateRejectsMismatchedSampleCountsWithoutMutation) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 3)));
     ASSERT_TRUE(scheduler.add_request(make_request(2, 2)));
     const auto output = scheduler.schedule();
@@ -284,7 +295,8 @@ TEST_F(SchedulerTest, UpdateRejectsMismatchedSampleCountsWithoutMutation) {
 }
 
 TEST_F(SchedulerTest, UpdateAdvancesPartialPrefillWithoutAppendingSample) {
-    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {4, 1, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 7)));
     const auto output = scheduler.schedule();
     expect_output(scheduler, output, {{1, 4}});
@@ -299,7 +311,8 @@ TEST_F(SchedulerTest, UpdateAdvancesPartialPrefillWithoutAppendingSample) {
 }
 
 TEST_F(SchedulerTest, UpdateCompletesPrefillAndAdvancesDecode) {
-    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {4, 1, 4, cache.max_cache_tokens()}};
     const scheduler::Request input{.request_id = 1,
                                    .token_ids = {11, 12, 13, 14, 15, 16, 17},
                                    .num_prompt_tokens = 7};
@@ -343,7 +356,8 @@ TEST_F(SchedulerTest, UpdateCompletesPrefillAndAdvancesDecode) {
 }
 
 TEST_F(SchedulerTest, UpdateKeepsSamplesAlignedInMixedBatch) {
-    scheduler::Scheduler scheduler{cache, {6, 2, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {6, 2, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 7)));
     ASSERT_TRUE(scheduler.add_request(make_request(2, 2)));
     ASSERT_TRUE(scheduler.add_request(make_request(3, 1)));
@@ -369,7 +383,8 @@ TEST_F(SchedulerTest, UpdateKeepsSamplesAlignedInMixedBatch) {
 }
 
 TEST_F(SchedulerTest, UpdatePublishesOnlyFullyComputedCacheBlocks) {
-    scheduler::Scheduler scheduler{cache, {4, 1, 4}};
+    scheduler::Scheduler scheduler{
+        cache, {4, 1, 4, cache.max_cache_tokens()}};
     ASSERT_TRUE(scheduler.add_request(make_request(1, 3)));
     auto output = scheduler.schedule();
     expect_output(scheduler, output, {{1, 3}});
@@ -400,7 +415,8 @@ TEST_F(SchedulerTest, UpdatePublishesOnlyFullyComputedCacheBlocks) {
 }
 
 TEST_F(SchedulerTest, UpdateFinishesAtCapacityAndReleasesRequest) {
-    scheduler::Scheduler scheduler{cache, {16, 1, 16}};
+    scheduler::Scheduler scheduler{
+        cache, {16, 1, 16, cache.max_cache_tokens()}};
     const auto input = make_request(1, 14);
     ASSERT_TRUE(scheduler.add_request(input));
     auto output = scheduler.schedule();

@@ -45,12 +45,6 @@ EngineSpec EngineSpec::from_yaml(const YAML::Node &node) {
     spec.kv_cache_memory_utilization =
         node["kv_cache_memory_utilization"].as<float>(0.8f);
 
-    if (spec.kv_cache_memory_utilization <= 0.0f ||
-        spec.kv_cache_memory_utilization > 1.0f) {
-        throw std::invalid_argument(
-            "kv_cache_memory_utilization must be in (0, 1]");
-    }
-
     // Required nested sections
     if (!node["kv_cache"] || !node["backend"] || !node["model"]) {
         throw std::invalid_argument(

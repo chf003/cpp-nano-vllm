@@ -22,6 +22,20 @@ struct EngineSpec {
     scheduler::SchedulerSpec scheduler_spec;
 
     static EngineSpec from_yaml(const YAML::Node &node);
+    void validate() {
+
+        if (!(kv_cache_memory_utilization > 0.0f &&
+              kv_cache_memory_utilization <= 1.0f)) {
+            throw std::invalid_argument(
+                "kv_cache_memory_utilization must be in (0, 1]");
+        }
+
+        // validate child specs
+        kv_cache_spec.validate();
+        backend_spec.validate();
+        model_spec.validate();
+        scheduler_spec.validate();
+    }
 };
 
 } // namespace engine

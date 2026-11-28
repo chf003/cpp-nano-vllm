@@ -3,6 +3,7 @@
 #include "compute/tensor.hpp"
 #include <array>
 #include <cstddef>
+#include <stdexcept>
 #include <sys/types.h>
 
 namespace YAML {
@@ -34,6 +35,22 @@ struct KVCacheSpec {
             std::array<size_t, 2>{num_blocks, bytes_per_global_block()});
     }
     static KVCacheSpec from_yaml(const YAML::Node &node);
+
+    void validate() {
+        if (num_layers == 0) {
+            throw std::invalid_argument("Model must have at least 1 layer");
+        }
+        if (tokens_per_block == 0) {
+            throw std::invalid_argument("block must contain at least 1 token");
+        }
+        if (num_kv_heads == 0) {
+            throw std::invalid_argument("model must have at least 1 kv head");
+        }
+        if (head_dim == 0) {
+            throw std::invalid_argument(
+                "token embeddings must have dimnesion >1");
+        }
+    }
 };
 
 } // namespace kv_cache
