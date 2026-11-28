@@ -6,6 +6,13 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+
+using u8 = uint8_t;
+using u32 = uint32_t;
+using u64 = uint64_t;
+using i32 = int32_t;
+using f32 = float;
+
 namespace compute {
 
 enum class DType {
