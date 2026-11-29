@@ -23,3 +23,11 @@ add_dependencies(cholesky metal_kernels)
 target_compile_definitions(cholesky PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
+
+add_executable(ols ols_benchmark.cpp)
+target_compile_features(ols PRIVATE cxx_std_20)
+target_link_libraries(ols PRIVATE metal_kernel_ops)
+add_dependencies(ols metal_kernels)
+target_compile_definitions(ols PRIVATE
+    METALLIB_PATH="${METALLIB_PATH}"
+)

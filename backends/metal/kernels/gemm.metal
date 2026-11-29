@@ -54,3 +54,42 @@ mm_tn(device const float *A [[buffer(0)]], device const float *B [[buffer(1)]],
         Output[row * N + col] = acc;
     }
 }
+
+// X^T y
+// X: K*M, y: K*1
+// Output: M*1
+kernel void
+mm_t1d(device const float *X [[buffer(0)]], device const float *y [[buffer(1)]],
+       device float *Output [[buffer(2)]], constant uint &M [[buffer(3)]],
+       constant uint &K [[buffer(4)]], constant uint &Tile [[buffer(5)]],
+       uint3 threadIdx [[thread_position_in_threadgroup]],
+       uint3 blockIdx [[threadgroup_position_in_grid]],
+       threadgroup float *s [[threadgroup(0)]]) {
+    // suppose 1d block divides y
+    // each block compute Output[blockIdx.x*Tile: (blockIdx.x+1)*Tile]
+    // using A X^T[blockIdx.x*Tile: (blockIdx.x+1)*Tile, :] * y
+    uint ty = threadIdx.x;
+    uint gy = blockIdx.x * Tile + ty;
+
+    float acc = 0.0f;
+    for (uint base = 0; base < K; base += Tile) {
+
+        // load y Tile to shared memory
+        // A Tile only used once per thread, don't need shared memory
+        s[ty] = (base + ty < K) ? y[base + ty] : 0;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        if (gy < M) {
+            for (uint gx = base; gx < min(base + Tile, K); gx++) {
+                acc += s[gx - base] * X[gx * M + gy];
+            }
+        }
+
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // write acc to output
+    if (gy < M) {
+        Output[gy] = acc;
+    }
+}
