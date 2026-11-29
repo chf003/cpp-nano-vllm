@@ -8,6 +8,7 @@
 #include "model/model_spec.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 namespace model {
 
@@ -28,6 +29,9 @@ struct ModelInput {
     std::vector<uint64_t> query_start_loc;
     // physical slot position in gpu
     std::vector<uint64_t> slot_mapping;
+    // fixed size request block table
+    std::vector<std::vector<std::optional<kv_cache::BlockID>>>
+        request_block_table;
 };
 
 class ModelInterface {

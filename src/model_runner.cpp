@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -34,6 +35,8 @@ ModelInput ModelRunner::prepare_inputs(
     std::vector<uint64_t> query_start_loc(
         scheduler_output.scheduled_requests.size() + 1);
     std::vector<uint64_t> slot_mapping(scheduler_output.total_scheduled_tokens);
+    std::vector<std::vector<std::optional<kv_cache::BlockID>>>
+        request_block_table(scheduler_output.scheduled_requests.size());
 
     query_start_loc.back() = scheduler_output.total_scheduled_tokens;
 
@@ -47,6 +50,18 @@ ModelInput ModelRunner::prepare_inputs(
             scheduler_output.scheduled_requests[i];
 
         query_start_loc[i] = uint64_t{tokens_acc};
+        // initialize fixed size request block table with padding
+        std::vector<std::optional<kv_cache::BlockID>> padded_request_blocks =
+            std::vector<std::optional<kv_cache::BlockID>>(
+                max_blocks_per_request(), std::nullopt);
+        // copy from request block id vector
+
+        std::copy(scheduled_request.block_ids.begin(),
+                  scheduled_request.block_ids.end(),
+                  padded_request_blocks.begin());
+        // append to block table
+        request_block_table[i] = std::move(padded_request_blocks);
+
         for (size_t token_index = 0;
              token_index < scheduled_request.scheduled_token_ids.size();
              token_index += 1) {
@@ -77,7 +92,8 @@ ModelInput ModelRunner::prepare_inputs(
     return ModelInput{.input_token_ids = std::move(input_token_ids),
                       .positions = std::move(positions),
                       .query_start_loc = std::move(query_start_loc),
-                      .slot_mapping = std::move(slot_mapping)};
+                      .slot_mapping = std::move(slot_mapping),
+                      .request_block_table = std::move(request_block_table)};
 }
 
 ModelOutput
@@ -135,6 +151,10 @@ void ModelRunner::validate_scheduler_output(
             if (block_id >= _kv_cache_storage.num_blocks()) {
                 throw std::out_of_range("Block ID out of range");
             }
+        }
+        // check overall block size in range
+        if (scheduled_request.block_ids.size() > max_blocks_per_request()) {
+            throw std::out_of_range("Block table out of range");
         }
     }
 

@@ -43,6 +43,7 @@ struct SchedulerSpec {
 
     // set at run time
     // max_seq_len = min(model_max_seq_len, num_cache_blocks * tokens_per_block)
+    // Cautious, not equal to raw model_max_seq_len
     size_t max_seq_len = 0;
 
     static SchedulerSpec from_yaml(const YAML::Node &node);

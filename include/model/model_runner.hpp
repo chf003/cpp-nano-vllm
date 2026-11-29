@@ -6,6 +6,8 @@
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
 #include "scheduler/scheduler.hpp"
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 
 namespace model {
@@ -30,5 +32,13 @@ class ModelRunner {
     prepare_inputs(const scheduler::SchedulerOutput &scheduler_output);
     void validate_scheduler_output(
         const scheduler::SchedulerOutput &scheduler_output);
+    size_t max_blocks_per_request() {
+        size_t request_max_blocks =
+            (_model_spec.model_max_seq_len +
+             _kv_cache_storage.spec().tokens_per_block - 1) /
+            _kv_cache_storage.spec().tokens_per_block;
+
+        return std::min({_kv_cache_storage.num_blocks(), request_max_blocks});
+    }
 };
 } // namespace model

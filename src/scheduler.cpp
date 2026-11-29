@@ -1,4 +1,5 @@
 #include "scheduler/scheduler.hpp"
+#include "compute/tensor.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
 #include "model/model_types.hpp"
@@ -17,11 +18,7 @@ namespace scheduler {
 
 Scheduler::Scheduler(kv_cache::KVCacheManager &kv_cache_manager,
                      SchedulerSpec spec)
-    : _kv_cache_manager(kv_cache_manager), _spec(spec) {
-    if (_spec.max_chunked_prefill_tokens == 0) {
-        throw std::invalid_argument("max chunked prefill tokens must not be 0");
-    }
-}
+    : _kv_cache_manager(kv_cache_manager), _spec(spec) {}
 
 bool Scheduler::add_request(Request request) {
     // new request adds to waiting queue
@@ -29,6 +26,7 @@ bool Scheduler::add_request(Request request) {
 
     // check if request size exceeds cache size
     if (request.num_prompt_tokens >= _kv_cache_manager.max_cache_tokens() ||
+        request.num_prompt_tokens >= _spec.max_seq_len ||
         request.num_prompt_tokens == 0 ||
         request.num_prompt_tokens != request.token_ids.size()) {
         return false;
@@ -120,9 +118,12 @@ bool Scheduler::is_request_finished(const Request &request) const {
     // TODO: add budget condition, check generated tokens limit,
     // prompt + generated tokens limit to avoid occupying the whole kv cache
     // or max kv cache limit reached
-    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens()) {
+    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
+        request.token_ids.size() >= _spec.max_seq_len) {
         return true;
     }
+
+    // TODO: return RequestStatus directly
     return false;
 }
 
@@ -153,9 +154,10 @@ SchedulerOutput Scheduler::schedule() {
                 "Active requests in running queue must have status running");
         }
 
-        size_t num_scheduled_tokens = std::min(
-            {request.token_ids.size() - request.num_computed_tokens,
-             remaining_token_budget, _spec.max_chunked_prefill_tokens});
+        size_t num_scheduled_tokens =
+            std::min({request.token_ids.size() - request.num_computed_tokens,
+                      remaining_token_budget, _spec.max_chunked_prefill_tokens,
+                      _spec.max_seq_len - request.num_computed_tokens});
 
         if (num_scheduled_tokens == 0) {
             // usually won't happen, unless max_chunked_prefill_tokens=0
@@ -231,7 +233,8 @@ SchedulerOutput Scheduler::schedule() {
         // try reserve
         size_t num_scheduled_tokens = std::min(
             {new_request.token_ids.size() - new_request.num_computed_tokens,
-             remaining_token_budget, _spec.max_chunked_prefill_tokens});
+             remaining_token_budget, _spec.max_chunked_prefill_tokens,
+             _spec.max_seq_len - new_request.num_computed_tokens});
         size_t num_target_tokens =
             num_scheduled_tokens + new_request.num_computed_tokens;
         if (_kv_cache_manager.reserve(new_request, num_target_tokens)) {
