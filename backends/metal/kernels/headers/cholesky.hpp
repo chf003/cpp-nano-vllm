@@ -1,13 +1,11 @@
 #pragma once
 
+#include "compute/dtype.hpp"
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
 #include <Metal/MTLComputePipeline.hpp>
 #include <cstdint>
 namespace kernels {
-
-using u32 = uint32_t;
-using f32 = float;
 
 // TODO: move to cpu kernels
 void cpu_cholesky_decompose(const f32 *A, f32 *L, u32 N);
