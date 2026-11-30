@@ -4,7 +4,7 @@
 
 namespace kernels {
 
-void mm_tn(MTL::CommandBuffer *cmd, GEMMTnPipelines &pipelines,
+void mm_tn(MTL::CommandBuffer *cmd, GEMMTNPipelines &pipelines,
            const MTL::Buffer *A, const MTL::Buffer *B, MTL::Buffer *Output,
            const u32 M, const u32 K, const u32 N, const u32 Tile) {
     auto *encoder = cmd->computeCommandEncoder();
