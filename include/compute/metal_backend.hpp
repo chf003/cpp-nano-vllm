@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -64,6 +65,78 @@ class MetalBuffer : public Buffer {
     NS::SharedPtr<MTL::Buffer> _buffer;
 };
 
+// Context passed in to op
+// Principal: Top level
+class MetalOpContext {
+  public:
+    MetalOpContext(NS::SharedPtr<MTL::CommandQueue> &queue,
+                   NS::SharedPtr<MTL::CommandBuffer> &last_cmd,
+                   std::vector<PendingMetalKernel> &pending_kernels)
+        : _queue(queue), _last_cmd(last_cmd),
+          _pending_kernels(pending_kernels) {
+        _current_cmd = nullptr;
+    }
+
+    MetalOpContext(const MetalOpContext &) = delete;
+    MetalOpContext &operator=(const MetalOpContext &) = delete;
+
+    MTL::Device *device() { return _queue->device(); }
+    MTL::CommandBuffer *command_buffer() {
+        if (!_current_cmd) {
+            _current_cmd = NS::RetainPtr(_queue->commandBuffer());
+        }
+        return _current_cmd.get();
+    }
+
+    void track_command(std::string name, MTL::CommandBuffer *cmd) {
+        auto retained_cmd = NS::RetainPtr(cmd);
+        _last_cmd = retained_cmd;
+
+        // add to pending list
+        this->_pending_kernels.push_back(
+            PendingMetalKernel{std::move(name), std::move(retained_cmd)});
+    }
+    void submit(std::string name) {
+        // skip if cmd already committed, otherwise commit
+        // always called by session
+        if (!_current_cmd) {
+            // op side already submitted and waited the last cmd
+            return;
+        }
+
+        // submit the and record last cmd
+        // wait should be called explicitly through session.synchronize()
+        track_command(name, _current_cmd.get());
+        _current_cmd->commit();
+        _current_cmd = nullptr;
+        return;
+    }
+
+    void submit_and_wait(std::string name) {
+        // always called inside a large op
+        // when cpu, gpu sync is required
+        if (!_current_cmd) {
+            // usually won't happen
+            return;
+        }
+        track_command(name, _current_cmd.get());
+        _current_cmd->commit();
+        _current_cmd->waitUntilCompleted();
+        if (!(_current_cmd->status() == MTL::CommandBufferStatusCompleted)) {
+            _current_cmd = nullptr;
+            throw std::runtime_error("Metal kernel execution failed");
+        }
+
+        _current_cmd = nullptr;
+    }
+
+  private:
+    NS::SharedPtr<MTL::CommandBuffer> _current_cmd;
+    NS::SharedPtr<MTL::CommandQueue> &_queue;
+    NS::SharedPtr<MTL::CommandBuffer> &_last_cmd;
+    std::vector<PendingMetalKernel> &_pending_kernels;
+};
+
 class MetalSession : public Session {
   public:
     MetalSession(MetalBackend &backend);
@@ -71,6 +144,9 @@ class MetalSession : public Session {
     void add(const Tensor &a, const Tensor &b, Tensor &out) override;
     void track_command(std::string name, MTL::CommandBuffer *cmd);
     std::vector<KernelTiming> collect_kernel_timing() override;
+    MetalOpContext op_context() {
+        return MetalOpContext(_queue, _last_cmd, _pending_kernels);
+    }
 
   private:
     MetalBackend &_backend;
