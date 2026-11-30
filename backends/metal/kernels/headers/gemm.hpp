@@ -32,7 +32,8 @@ struct GEMMN1dBPipelines {
 
 void mm_n1d_b(MTL::CommandBuffer *cmd, GEMMN1dBPipelines &pipelines,
               const MTL::Buffer *X, const MTL::Buffer *y, const MTL::Buffer *b,
-              MTL::Buffer *Output, const u32 M, const u32 K, const f32 alpha,
-              const f32 beta, const u32 Tile = 32);
+              MTL::Buffer *Output, const u32 M, const u32 K,
+              const f32 alpha = 1.0f, const f32 beta = 1.0f,
+              const u32 Tile = 32);
 
 } // namespace kernels
