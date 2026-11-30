@@ -27,7 +27,7 @@ kernel void matrix_add(device const float *A [[buffer(0)]],
 
 // update in place
 // A = alpha*A + beta*B
-kernel void update_matrix(device float *A [[buffer(0)]],
+kernel void matrix_update(device float *A [[buffer(0)]],
                           device const float *B [[buffer(1)]],
                           constant float &alpha [[buffer(2)]],
                           constant float &beta [[buffer(3)]],
@@ -46,13 +46,12 @@ kernel void update_matrix(device float *A [[buffer(0)]],
 }
 
 // dot product
-// alpha* a[block]^T * b[block] -> intermediate[blockidx]
+// a[block]^T * b[block] -> intermediate[blockidx]
 // intermediate should have size blockDim
 kernel void blocked_dot_prod(device const float *a [[buffer(0)]],
                              device const float *b [[buffer(1)]],
                              device float *intermediate [[buffer(2)]],
-                             constant float &alpha [[buffer(3)]],
-                             constant uint &M [[buffer(4)]],
+                             constant uint &M [[buffer(3)]],
                              uint3 threadIdx [[thread_position_in_threadgroup]],
                              uint3 blockIdx [[threadgroup_position_in_grid]],
                              uint3 blockDim
@@ -63,7 +62,7 @@ kernel void blocked_dot_prod(device const float *a [[buffer(0)]],
     uint gx = blockIdx.x * blockDim.x + tx;
 
     // load to shared memory
-    s[tx] = (gx < M) ? alpha * a[gx] * b[gx] : 0.0f;
+    s[tx] = (gx < M) ? a[gx] * b[gx] : 0.0f;
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     // reduce sum
@@ -82,12 +81,11 @@ kernel void blocked_dot_prod(device const float *a [[buffer(0)]],
 }
 
 // self dot product
-// alpha* a[block]^T * a[block] -> intermediate[blockidx]
+// a[block]^T * a[block] -> intermediate[blockidx]
 kernel void
 blocked_self_dot_prod(device const float *a [[buffer(0)]],
                       device float *intermediate [[buffer(1)]],
-                      constant float &alpha [[buffer(2)]],
-                      constant uint &M [[buffer(3)]],
+                      constant uint &M [[buffer(2)]],
                       uint3 threadIdx [[thread_position_in_threadgroup]],
                       uint3 blockIdx [[threadgroup_position_in_grid]],
                       uint3 blockDim [[dispatch_threads_per_threadgroup]],
@@ -97,7 +95,7 @@ blocked_self_dot_prod(device const float *a [[buffer(0)]],
     uint gx = blockIdx.x * blockDim.x + tx;
 
     // load to shared memory
-    s[tx] = (gx < M) ? alpha * a[gx] * a[gx] : 0.0f;
+    s[tx] = (gx < M) ? a[gx] * a[gx] : 0.0f;
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     // reduce sum
@@ -117,12 +115,12 @@ blocked_self_dot_prod(device const float *a [[buffer(0)]],
 
 // vector sum
 // single block
-kernel void vec_sum(device const float *a [[buffer(0)]],
-                    device float *output [[buffer(1)]],
-                    constant uint &M [[buffer(2)]],
-                    uint3 threadIdx [[thread_position_in_threadgroup]],
-                    uint3 blockDim [[dispatch_threads_per_threadgroup]],
-                    threadgroup float *s [[threadgroup(0)]]) {
+kernel void vec_reduce_sum(device const float *a [[buffer(0)]],
+                           device float *output [[buffer(1)]],
+                           constant uint &M [[buffer(2)]],
+                           uint3 threadIdx [[thread_position_in_threadgroup]],
+                           uint3 blockDim [[dispatch_threads_per_threadgroup]],
+                           threadgroup float *s [[threadgroup(0)]]) {
     uint tx = threadIdx.x;
 
     // suppose not overflow
@@ -149,6 +147,7 @@ kernel void vec_sum(device const float *a [[buffer(0)]],
     }
 
     if (tx == 0) {
-        *output = acc;
+        // suppose output is (1) buffer
+        output[0] = acc;
     }
 }
