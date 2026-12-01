@@ -8,10 +8,10 @@
 #include <cstdint>
 
 namespace kernels {
-void copyBuffer(MTL::CommandBuffer *cmd, const MTL::Buffer *src,
+void copyBuffer(compute::MetalOpContext &ctx, const MTL::Buffer *src,
                 MTL::Buffer *dst, uint32_t size_bytes, uint32_t src_offset,
                 uint32_t dst_offset) {
-
+    auto *cmd = ctx.command_buffer();
     NS::UInteger size_bytes_uint = static_cast<NS::UInteger>(size_bytes);
     NS::UInteger src_offset_uint = static_cast<NS::UInteger>(src_offset);
     NS::UInteger dst_offset_uint = static_cast<NS::UInteger>(dst_offset);

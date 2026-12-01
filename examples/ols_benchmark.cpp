@@ -1,3 +1,4 @@
+#include "compute/metal_backend.hpp"
 #include "ols.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/Metal.hpp>
@@ -117,17 +118,14 @@ double metal_cholesky_ols_benchmark(u32 n_samples, u32 n_features, u32 Tile) {
     kernels::OLSCholeskyPipelines pipelines{cholesky_pipelines, *mm_tn.get(),
                                             *mm_t1d.get()};
 
-    auto *cmd = queue->commandBuffer();
-    if (!cmd)
-        throw std::runtime_error("Metal command buffer creation failed");
+    NS::SharedPtr<MTL::CommandBuffer> last_cmd;
+    std::vector<compute::PendingMetalKernel> pending_kernels;
+    compute::MetalOpContext ctx(queue, last_cmd, pending_kernels);
 
     // GPU time covers X^T X, X^T y, factorization, and both triangular solves.
-    kernels::cholesky_ols(cmd, pipelines, XBuffer.get(), yBuffer.get(),
+    kernels::cholesky_ols(ctx, pipelines, XBuffer.get(), yBuffer.get(),
                           xBuffer.get(), n_samples, n_features, Tile);
-    cmd->commit();
-    cmd->waitUntilCompleted();
-    if (cmd->status() != MTL::CommandBufferStatusCompleted)
-        throw std::runtime_error("Metal Cholesky OLS execution failed");
+    ctx.submit_and_wait("cholesky_ols");
 
     constexpr f32 tolerance = 1e-4f;
     const auto *result = static_cast<const f32 *>(xBuffer->contents());
@@ -139,7 +137,7 @@ double metal_cholesky_ols_benchmark(u32 n_samples, u32 n_features, u32 Tile) {
                 std::to_string(i));
     }
 
-    return (cmd->GPUEndTime() - cmd->GPUStartTime()) * 1000.0;
+    return (last_cmd->GPUEndTime() - last_cmd->GPUStartTime()) * 1000.0;
 }
 
 int main() {

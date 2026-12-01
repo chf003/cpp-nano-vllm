@@ -5,13 +5,15 @@
 
 namespace kernels {
 
-void cholesky_ols(MTL::CommandBuffer *cmd, OLSCholeskyPipelines &pipelines,
+void cholesky_ols(compute::MetalOpContext &ctx,
+                  OLSCholeskyPipelines &pipelines,
                   MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
                   const u32 n_samples, const u32 n_features, const u32 Tile) {
+    auto *cmd = ctx.command_buffer();
     // A=X^T X
-    MTL::Buffer *A = X->device()->newBuffer(
+    MTL::Buffer *A = ctx.device()->newBuffer(
         n_features * n_features * sizeof(f32), MTL::ResourceStorageModeShared);
-    MTL::Buffer *b = X->device()->newBuffer(n_features * sizeof(f32),
+    MTL::Buffer *b = ctx.device()->newBuffer(n_features * sizeof(f32),
                                             MTL::ResourceStorageModeShared);
     // TODO move to mm op
     {
@@ -52,7 +54,7 @@ void cholesky_ols(MTL::CommandBuffer *cmd, OLSCholeskyPipelines &pipelines,
     }
 
     // call cholesky op
-    blocked_cholesky(cmd, pipelines.cholesky_pipelines, A, b, x, n_features,
+    blocked_cholesky(ctx, pipelines.cholesky_pipelines, A, b, x, n_features,
                      Tile);
 
     A->release();

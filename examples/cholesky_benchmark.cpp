@@ -1,4 +1,5 @@
 #include "cholesky.hpp"
+#include "compute/metal_backend.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/Metal.hpp>
 #include <chrono>
@@ -112,16 +113,13 @@ double metal_cholesky_benchmark(u32 N, u32 Tile) {
                                          *backward.get(),
                                          *backward_update.get()};
 
-    auto *cmd = queue->commandBuffer();
-    if (!cmd)
-        throw std::runtime_error("Metal command buffer creation failed");
+    NS::SharedPtr<MTL::CommandBuffer> last_cmd;
+    std::vector<compute::PendingMetalKernel> pending_kernels;
+    compute::MetalOpContext ctx(queue, last_cmd, pending_kernels);
 
-    kernels::blocked_cholesky(cmd, pipelines, ABuffer.get(), yBuffer.get(),
+    kernels::blocked_cholesky(ctx, pipelines, ABuffer.get(), yBuffer.get(),
                               xBuffer.get(), N, Tile);
-    cmd->commit();
-    cmd->waitUntilCompleted();
-    if (cmd->status() != MTL::CommandBufferStatusCompleted)
-        throw std::runtime_error("Metal Cholesky execution failed");
+    ctx.submit_and_wait("blocked_cholesky");
 
     const auto *result = static_cast<const f32 *>(xBuffer->contents());
     for (u32 i = 0; i < N; i++) {
@@ -130,7 +128,7 @@ double metal_cholesky_benchmark(u32 N, u32 Tile) {
                 "Metal Cholesky solution must be finite and within 1e-4 of 1");
     }
 
-    return (cmd->GPUEndTime() - cmd->GPUStartTime()) * 1000.0;
+    return (last_cmd->GPUEndTime() - last_cmd->GPUStartTime()) * 1000.0;
 }
 
 int main() {

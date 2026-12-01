@@ -13,7 +13,7 @@ struct GemmTNPipelines {
 
 // A^T B
 // A: K*M, B: K*N, Output: M*N
-void mm_tn(MTL::CommandBuffer *cmd, GemmTNPipelines &pipelines,
+void mm_tn(compute::MetalOpContext &ctx, GemmTNPipelines &pipelines,
            const MTL::Buffer *A, const MTL::Buffer *B, MTL::Buffer *Output,
            const u32 M, const u32 K, const u32 N, const u32 Tile = 32);
 
@@ -23,7 +23,7 @@ struct GemmT1dPipelines {
 
 // X^T y
 // X: K*M, y: K*1
-void mm_t1d(MTL::CommandBuffer *cmd, GemmT1dPipelines &pipelines,
+void mm_t1d(compute::MetalOpContext &ctx, GemmT1dPipelines &pipelines,
             const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
             const u32 M, const u32 K, const u32 Tile = 32);
 
@@ -33,7 +33,7 @@ struct GemmN1dPipelines {
 
 // X y
 // X: M*K, y: K*1
-void mm_n1d(MTL::CommandBuffer *cmd, GemmN1dPipelines &pipelines,
+void mm_n1d(compute::MetalOpContext &ctx, GemmN1dPipelines &pipelines,
             const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
             const u32 M, const u32 K, const u32 Tile = 32);
 
@@ -42,7 +42,7 @@ struct GemmN1dBPipelines {
 };
 
 // X y + b
-void mm_n1d_b(MTL::CommandBuffer *cmd, GemmN1dBPipelines &pipelines,
+void mm_n1d_b(compute::MetalOpContext &ctx, GemmN1dBPipelines &pipelines,
               const MTL::Buffer *X, const MTL::Buffer *y, const MTL::Buffer *b,
               MTL::Buffer *Output, const u32 M, const u32 K,
               const f32 alpha = 1.0f, const f32 beta = 1.0f,

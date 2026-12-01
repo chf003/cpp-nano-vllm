@@ -7,9 +7,10 @@
 
 namespace kernels {
 
-void mm_tn(MTL::CommandBuffer *cmd, GemmTNPipelines &pipelines,
+void mm_tn(compute::MetalOpContext &ctx, GemmTNPipelines &pipelines,
            const MTL::Buffer *A, const MTL::Buffer *B, MTL::Buffer *Output,
            const u32 M, const u32 K, const u32 N, const u32 Tile) {
+    auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid_x = (N + Tile - 1) / Tile;
     const u32 block_per_grid_y = (M + Tile - 1) / Tile;
@@ -31,10 +32,10 @@ void mm_tn(MTL::CommandBuffer *cmd, GemmTNPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void mm_t1d(MTL::CommandBuffer *cmd, GemmT1dPipelines &pipelines,
+void mm_t1d(compute::MetalOpContext &ctx, GemmT1dPipelines &pipelines,
             const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
             const u32 M, const u32 K, const u32 Tile) {
-
+    auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
@@ -52,9 +53,10 @@ void mm_t1d(MTL::CommandBuffer *cmd, GemmT1dPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void mm_n1d(MTL::CommandBuffer *cmd, GemmN1dPipelines &pipelines,
+void mm_n1d(compute::MetalOpContext &ctx, GemmN1dPipelines &pipelines,
             const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
             const u32 M, const u32 K, const u32 Tile) {
+    auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
@@ -72,10 +74,11 @@ void mm_n1d(MTL::CommandBuffer *cmd, GemmN1dPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void mm_n1d_b(MTL::CommandBuffer *cmd, GemmN1dBPipelines &pipelines,
+void mm_n1d_b(compute::MetalOpContext &ctx, GemmN1dBPipelines &pipelines,
               const MTL::Buffer *X, const MTL::Buffer *y, const MTL::Buffer *b,
               MTL::Buffer *Output, const u32 M, const u32 K, const f32 alpha,
               const f32 beta, const u32 Tile) {
+    auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;

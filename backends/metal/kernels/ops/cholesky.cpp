@@ -86,7 +86,7 @@ void cpu_cholesky(const f32 *A, const f32 *y, f32 *x, u32 N) {
     }
 }
 
-void blocked_cholesky_decompose(MTL::CommandBuffer *cmd,
+void blocked_cholesky_decompose(compute::MetalOpContext &ctx,
                                 CholeskyPipelines &pipelines, MTL::Buffer *A,
                                 const u32 N, const u32 Tile) {
     /* compute blocked cholesky decompose in metal
@@ -95,7 +95,7 @@ void blocked_cholesky_decompose(MTL::CommandBuffer *cmd,
      */
 
     // copy A to L
-    auto *encoder = cmd->computeCommandEncoder();
+    auto *encoder = ctx.command_buffer()->computeCommandEncoder();
 
     u32 round = (N + Tile - 1) / Tile;
     for (u32 i = 0; i < round; i++) {
@@ -130,7 +130,8 @@ void blocked_cholesky_decompose(MTL::CommandBuffer *cmd,
     }
     encoder->endEncoding();
 }
-void blocked_cholesky(MTL::CommandBuffer *cmd, CholeskyPipelines &pipelines,
+void blocked_cholesky(compute::MetalOpContext &ctx,
+                      CholeskyPipelines &pipelines,
                       MTL::Buffer *A, MTL::Buffer *y, MTL::Buffer *x,
                       const u32 N, const u32 Tile) {
     // A, y will be used in place
@@ -139,11 +140,12 @@ void blocked_cholesky(MTL::CommandBuffer *cmd, CholeskyPipelines &pipelines,
 
     // compute A=LL^T in place
     // // A lower triangle -> L
-    blocked_cholesky_decompose(cmd, pipelines, A, N, Tile);
+    blocked_cholesky_decompose(ctx, pipelines, A, N, Tile);
+    auto *cmd = ctx.command_buffer();
 
     // init intermediate x
     MTL::Buffer *intermediate =
-        x->device()->newBuffer(N * sizeof(f32), MTL::ResourceStorageModeShared);
+        ctx.device()->newBuffer(N * sizeof(f32), MTL::ResourceStorageModeShared);
 
     {
         // solve Lx = y

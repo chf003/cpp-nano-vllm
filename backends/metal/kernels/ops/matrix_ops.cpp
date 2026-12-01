@@ -5,10 +5,11 @@
 
 namespace kernels {
 
-void matrix_add(MTL::CommandBuffer *cmd, MatrixAddPipelines &pipelines,
+void matrix_add(compute::MetalOpContext &ctx, MatrixAddPipelines &pipelines,
                 MTL::Buffer *A, MTL::Buffer *B, MTL::Buffer *Output,
                 const f32 alpha, const f32 beta, const u32 M, const u32 N,
                 const u32 dim_y, const u32 dim_x) {
+    auto *cmd = ctx.command_buffer();
     // TODO: check dimy, dimx valid
     auto *encoder = cmd->computeCommandEncoder();
     u32 grid_dim_x = (N + dim_x - 1) / dim_x;
@@ -26,11 +27,12 @@ void matrix_add(MTL::CommandBuffer *cmd, MatrixAddPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void matrix_add_update(MTL::CommandBuffer *cmd,
+void matrix_add_update(compute::MetalOpContext &ctx,
                        MatrixUpdatePipelines &pipelines, MTL::Buffer *A,
                        MTL::Buffer *B, const float alpha, const float beta,
                        const u32 M, const u32 N, const u32 dim_y,
                        const u32 dim_x) {
+    auto *cmd = ctx.command_buffer();
     // TODO: check dimy, dimx valid
     auto *encoder = cmd->computeCommandEncoder();
     u32 grid_dim_x = (N + dim_x - 1) / dim_x;
@@ -47,9 +49,10 @@ void matrix_add_update(MTL::CommandBuffer *cmd,
     encoder->endEncoding();
 }
 
-void dot_prod(MTL::CommandBuffer *cmd, VecDotProdPipelines &pipelines,
+void dot_prod(compute::MetalOpContext &ctx, VecDotProdPipelines &pipelines,
               MTL::Buffer *a, MTL::Buffer *b, MTL::Buffer *output, const u32 M,
               const u32 block_dim) {
+    auto *cmd = ctx.command_buffer();
     // TODO: check block_dim valid
 
     // Metal requires threadgroup memory lengths to be multiples of 16 bytes.
@@ -57,7 +60,7 @@ void dot_prod(MTL::CommandBuffer *cmd, VecDotProdPipelines &pipelines,
 
     // intermediate buffer
     u32 blockPerGrid = (M + block_dim - 1) / block_dim;
-    MTL::Buffer *intermediate = a->device()->newBuffer(
+    MTL::Buffer *intermediate = ctx.device()->newBuffer(
         blockPerGrid * sizeof(f32), MTL::ResourceStorageModeShared);
 
     {
@@ -92,9 +95,11 @@ void dot_prod(MTL::CommandBuffer *cmd, VecDotProdPipelines &pipelines,
     intermediate->release();
 }
 
-void self_dot_prod(MTL::CommandBuffer *cmd, VecSelfDotProdPipelines &pipelines,
+void self_dot_prod(compute::MetalOpContext &ctx,
+                   VecSelfDotProdPipelines &pipelines,
                    MTL::Buffer *a, MTL::Buffer *output, const u32 M,
                    const u32 block_dim) {
+    auto *cmd = ctx.command_buffer();
     // TODO: check block_dim valid
 
     // Metal requires threadgroup memory lengths to be multiples of 16 bytes.
@@ -102,7 +107,7 @@ void self_dot_prod(MTL::CommandBuffer *cmd, VecSelfDotProdPipelines &pipelines,
 
     // intermediate buffer
     u32 blockPerGrid = (M + block_dim - 1) / block_dim;
-    MTL::Buffer *intermediate = a->device()->newBuffer(
+    MTL::Buffer *intermediate = ctx.device()->newBuffer(
         blockPerGrid * sizeof(f32), MTL::ResourceStorageModeShared);
 
     {
