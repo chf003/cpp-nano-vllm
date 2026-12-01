@@ -1,3 +1,4 @@
+#pragma once
 #include "compute/backend.hpp"
 #include "compute/backend_spec.hpp"
 #include <Foundation/NSSharedPtr.hpp>

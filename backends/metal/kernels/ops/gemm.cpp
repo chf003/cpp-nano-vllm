@@ -1,5 +1,8 @@
 #include "gemm.hpp"
 #include "compute/dtype.hpp"
+#include <Foundation/NSSharedPtr.hpp>
+#include <Metal/MTLBuffer.hpp>
+#include <Metal/MTLCommandBuffer.hpp>
 #include <Metal/Metal.hpp>
 
 namespace kernels {
@@ -71,6 +74,47 @@ void mm_n1d_b(MTL::CommandBuffer *cmd, GEMMN1dBPipelines &pipelines,
     encoder->dispatchThreadgroups(MTL::Size(block_per_grid, 1, 1),
                                   MTL::Size(Tile, 1, 1));
     encoder->endEncoding();
+}
+
+void mm_quadratic(compute::MetalOpContext &ctx,
+                  GEMMQuadraticMMPipelines &pipelines, const MTL::Buffer *X,
+                  const MTL::Buffer *y, MTL::Buffer *output, const u32 M,
+                  const u32 Tile) {
+    MTL::CommandBuffer *cmd = ctx.command_buffer();
+    const u32 block_per_grid = (M + Tile - 1) / Tile;
+    const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
+
+    // create intermediate buffer
+    NS::SharedPtr<MTL::Buffer> intermediate =
+        NS::TransferPtr(ctx.device()->newBuffer(
+            block_per_grid * sizeof(f32), MTL::ResourceStorageModeShared));
+    {
+
+        auto *encoder = cmd->computeCommandEncoder();
+        encoder->setComputePipelineState(&pipelines.mm_quadratic);
+        encoder->setBuffer(X, 0, 0);
+        encoder->setBuffer(y, 0, 1);
+        encoder->setBuffer(intermediate.get(), 0, 2);
+        encoder->setBytes(&M, sizeof(u32), 3);
+        encoder->setBytes(&Tile, sizeof(u32), 4);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 0);
+        encoder->dispatchThreadgroups(MTL::Size(block_per_grid, 1, 1),
+                                      MTL::Size(Tile, 1, 1));
+        encoder->endEncoding();
+    }
+
+    // reduce sum the intermediate
+    {
+        auto *encoder = cmd->computeCommandEncoder();
+        encoder->setComputePipelineState(&pipelines.vec_reduce_sum);
+        encoder->setBuffer(intermediate.get(), 0, 0);
+        encoder->setBuffer(output, 0, 1);
+        encoder->setBytes(&block_per_grid, sizeof(u32), 2);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 0);
+        encoder->dispatchThreadgroups(MTL::Size(1, 1, 1),
+                                      MTL::Size(Tile, 1, 1));
+        encoder->endEncoding();
+    }
 }
 
 } // namespace kernels

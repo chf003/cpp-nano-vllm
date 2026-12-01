@@ -135,3 +135,56 @@ mm_n1d_b(device const float *X [[buffer(0)]],
         Output[gy] = alpha * acc + beta * b[gy];
     }
 }
+
+// quadratic matrix mul
+// y^T Xy -> intermediate ->reduce sum to output: float
+// X: M*M, y:M*1
+kernel void mm_quadratic(device const float *X [[buffer(0)]],
+                         device const float *y [[buffer(1)]],
+                         device float *intermediate [[buffer(2)]],
+                         constant uint &M [[buffer(3)]],
+                         constant uint &Tile [[buffer(4)]],
+                         uint3 threadIdx [[thread_position_in_threadgroup]],
+                         uint3 blockIdx [[threadgroup_position_in_grid]],
+                         threadgroup float *s [[threadgroup(0)]]) {
+    uint ty = threadIdx.x;
+    uint gy = blockIdx.x * Tile + ty;
+
+    float acc = 0.0f;
+    for (uint base = 0; base < M; base += Tile) {
+
+        // load y Tile to shared memory
+        // A Tile only used once per thread, don't need shared memory
+        s[ty] = (base + ty < M) ? y[base + ty] : 0;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        if (gy < M) {
+            for (uint gx = base; gx < min(base + Tile, M); gx++) {
+                acc += s[gx - base] * X[gy * M + gx];
+            }
+        }
+
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // write to shared memory
+    if (gy < M) {
+        acc *= y[gy];
+    }
+    s[ty] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    // reduce sum
+    for (uint active = Tile; active > 1; active = (active + 1) / 2) {
+        uint h = (active + 1) / 2;
+        if (ty < active && ty + h < active) {
+            s[ty] += s[ty + h];
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // write s[0] to intermediate
+    if (ty == 0) {
+        intermediate[blockIdx.x] = s[0];
+    }
+}
