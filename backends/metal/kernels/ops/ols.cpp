@@ -1,7 +1,12 @@
 #include "ols.hpp"
 #include "cholesky.hpp"
+#include "conjugate_gradient.hpp"
+#include "gemm.hpp"
+#include <Foundation/NSSharedPtr.hpp>
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/MTLResource.hpp>
+#include <cstddef>
+#include <stdexcept>
 
 namespace kernels {
 
@@ -59,6 +64,30 @@ void cholesky_ols(compute::MetalOpContext &ctx,
 
     A->release();
     b->release();
+}
+
+void conjugate_gradient_ols(compute::MetalOpContext &ctx,
+                            OLSConjugateGradientPipelines &pipelines,
+                            MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
+                            const u32 n_samples, const u32 n_features,
+                            const u32 Tile, const f32 tolerance) {
+    auto A = NS::TransferPtr(ctx.device()->newBuffer(
+        std::size_t(n_features) * n_features * sizeof(f32),
+        MTL::ResourceStorageModeShared));
+    auto b = NS::TransferPtr(ctx.device()->newBuffer(
+        n_features * sizeof(f32), MTL::ResourceStorageModeShared));
+    if (!A || !b)
+        throw std::runtime_error("Metal buffer allocation failed");
+
+    GemmTNPipelines gemm_tn_pipelines{pipelines.mm_tn};
+    GemmT1dPipelines gemm_t1d_pipelines{pipelines.mm_t1d};
+    // Form the normal equations (X^T X)x = X^T y.
+    mm_tn(ctx, gemm_tn_pipelines, X, X, A.get(), n_features, n_samples,
+           n_features, Tile);
+    mm_t1d(ctx, gemm_t1d_pipelines, X, y, b.get(), n_features, n_samples, 256);
+    solve_linear_system_conjugate_gradient(
+        ctx, pipelines.conjugate_gradient_pipelines, A.get(), x, b.get(),
+        n_features, tolerance);
 }
 
 } // namespace kernels

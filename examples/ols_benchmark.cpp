@@ -1,6 +1,4 @@
 #include "compute/metal_backend.hpp"
-#include "conjugate_gradient.hpp"
-#include "gemm.hpp"
 #include "ols.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/Metal.hpp>
@@ -165,12 +163,7 @@ double metal_conjugate_gradient_ols_benchmark(u32 n_samples, u32 n_features,
                           MTL::ResourceStorageModeShared));
     auto xBuffer = NS::TransferPtr(device->newBuffer(
         n_features * sizeof(f32), MTL::ResourceStorageModeShared));
-    auto ABuffer = NS::TransferPtr(device->newBuffer(
-        std::size_t(n_features) * n_features * sizeof(f32),
-        MTL::ResourceStorageModeShared));
-    auto bBuffer = NS::TransferPtr(device->newBuffer(
-        n_features * sizeof(f32), MTL::ResourceStorageModeShared));
-    if (!XBuffer || !yBuffer || !xBuffer || !ABuffer || !bBuffer)
+    if (!XBuffer || !yBuffer || !xBuffer)
         throw std::runtime_error("Metal buffer allocation failed");
 
     // CG uses x as its initial guess, so start from zero.
@@ -209,7 +202,6 @@ double metal_conjugate_gradient_ols_benchmark(u32 n_samples, u32 n_features,
     auto reduce_sum = load_pipeline("vec_reduce_sum");
     auto matrix_update = load_pipeline("matrix_update");
 
-    kernels::GemmTNPipelines gemm_tn_pipelines{*mm_tn.get()};
     kernels::GemmT1dPipelines gemm_t1d_pipelines{*mm_t1d.get()};
     kernels::GemmN1dPipelines gemm_n1d_pipelines{*mm_n1d.get()};
     kernels::GemmN1dBPipelines gemm_n1d_b_pipelines{*mm_n1d_b.get()};
@@ -218,21 +210,18 @@ double metal_conjugate_gradient_ols_benchmark(u32 n_samples, u32 n_features,
     kernels::VecSelfDotProdPipelines self_dot_pipelines{
         *blocked_self_dot.get(), *reduce_sum.get()};
     kernels::MatrixUpdatePipelines update_pipelines{*matrix_update.get()};
-    kernels::ConjugateGradientLinearSystemPipelines pipelines{
+    kernels::ConjugateGradientLinearSystemPipelines cg_pipelines{
         gemm_n1d_b_pipelines, gemm_t1d_pipelines, gemm_n1d_pipelines,
         self_dot_pipelines, dot_pipelines, update_pipelines};
+    kernels::OLSConjugateGradientPipelines pipelines{
+        cg_pipelines, *mm_tn.get(), *mm_t1d.get()};
 
     NS::SharedPtr<MTL::CommandBuffer> last_cmd;
     std::vector<compute::PendingMetalKernel> pending_kernels;
     compute::MetalOpContext ctx(queue, last_cmd, pending_kernels);
 
-    // Solve the normal equations (X^T X)x = X^T y.
-    kernels::mm_tn(ctx, gemm_tn_pipelines, XBuffer.get(), XBuffer.get(),
-                   ABuffer.get(), n_features, n_samples, n_features, Tile);
-    kernels::mm_t1d(ctx, gemm_t1d_pipelines, XBuffer.get(), yBuffer.get(),
-                    bBuffer.get(), n_features, n_samples, 256);
-    kernels::solve_linear_system_conjugate_gradient(
-        ctx, pipelines, ABuffer.get(), xBuffer.get(), bBuffer.get(), n_features);
+    kernels::conjugate_gradient_ols(ctx, pipelines, XBuffer.get(), yBuffer.get(),
+                                   xBuffer.get(), n_samples, n_features, Tile);
 
     constexpr f32 tolerance = 1e-4f;
     const auto *result = static_cast<const f32 *>(xBuffer->contents());
