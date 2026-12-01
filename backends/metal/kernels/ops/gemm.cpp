@@ -7,7 +7,7 @@
 
 namespace kernels {
 
-void mm_tn(MTL::CommandBuffer *cmd, GEMMTNPipelines &pipelines,
+void mm_tn(MTL::CommandBuffer *cmd, GemmTNPipelines &pipelines,
            const MTL::Buffer *A, const MTL::Buffer *B, MTL::Buffer *Output,
            const u32 M, const u32 K, const u32 N, const u32 Tile) {
     auto *encoder = cmd->computeCommandEncoder();
@@ -31,7 +31,7 @@ void mm_tn(MTL::CommandBuffer *cmd, GEMMTNPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void mm_t1d(MTL::CommandBuffer *cmd, GEMMT1dPipelines &pipelines,
+void mm_t1d(MTL::CommandBuffer *cmd, GemmT1dPipelines &pipelines,
             const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
             const u32 M, const u32 K, const u32 Tile) {
 
@@ -52,7 +52,27 @@ void mm_t1d(MTL::CommandBuffer *cmd, GEMMT1dPipelines &pipelines,
     encoder->endEncoding();
 }
 
-void mm_n1d_b(MTL::CommandBuffer *cmd, GEMMN1dBPipelines &pipelines,
+void mm_n1d(MTL::CommandBuffer *cmd, GemmN1dPipelines &pipelines,
+            const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
+            const u32 M, const u32 K, const u32 Tile) {
+    auto *encoder = cmd->computeCommandEncoder();
+    const u32 block_per_grid = (M + Tile - 1) / Tile;
+    const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
+
+    encoder->setComputePipelineState(&pipelines.mm_n1d);
+    encoder->setBuffer(X, 0, 0);
+    encoder->setBuffer(y, 0, 1);
+    encoder->setBuffer(Output, 0, 2);
+    encoder->setBytes(&M, sizeof(u32), 3);
+    encoder->setBytes(&K, sizeof(u32), 4);
+    encoder->setBytes(&Tile, sizeof(u32), 5);
+    encoder->setThreadgroupMemoryLength(shared_bytes, 0);
+    encoder->dispatchThreadgroups(MTL::Size(block_per_grid, 1, 1),
+                                  MTL::Size(Tile, 1, 1));
+    encoder->endEncoding();
+}
+
+void mm_n1d_b(MTL::CommandBuffer *cmd, GemmN1dBPipelines &pipelines,
               const MTL::Buffer *X, const MTL::Buffer *y, const MTL::Buffer *b,
               MTL::Buffer *Output, const u32 M, const u32 K, const f32 alpha,
               const f32 beta, const u32 Tile) {
@@ -77,7 +97,7 @@ void mm_n1d_b(MTL::CommandBuffer *cmd, GEMMN1dBPipelines &pipelines,
 }
 
 void mm_quadratic(compute::MetalOpContext &ctx,
-                  GEMMQuadraticMMPipelines &pipelines, const MTL::Buffer *X,
+                  GemmQuadraticMMPipelines &pipelines, const MTL::Buffer *X,
                   const MTL::Buffer *y, MTL::Buffer *output, const u32 M,
                   const u32 Tile) {
     MTL::CommandBuffer *cmd = ctx.command_buffer();
