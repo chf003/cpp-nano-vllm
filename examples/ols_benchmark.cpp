@@ -1,7 +1,10 @@
 #include "compute/metal_backend.hpp"
+#include "conjugate_gradient.hpp"
+#include "gemm.hpp"
 #include "ols.hpp"
 #include <Foundation/NSSharedPtr.hpp>
 #include <Metal/Metal.hpp>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <iostream>
@@ -140,15 +143,131 @@ double metal_cholesky_ols_benchmark(u32 n_samples, u32 n_features, u32 Tile) {
     return (last_cmd->GPUEndTime() - last_cmd->GPUStartTime()) * 1000.0;
 }
 
+double metal_conjugate_gradient_ols_benchmark(u32 n_samples, u32 n_features,
+                                             u32 Tile) {
+    // Forming X^T X launches Tile*Tile threads.
+    if (Tile == 0 || Tile % 4 != 0 || Tile > 32)
+        throw std::invalid_argument(
+            "Tile must be a positive multiple of 4 and no greater than 32");
+
+    auto inputs = make_ols_inputs(n_samples, n_features);
+
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    auto device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
+    if (!device)
+        throw std::runtime_error("No Metal device available");
+
+    auto XBuffer = NS::TransferPtr(
+        device->newBuffer(inputs.X.data(), inputs.X.size() * sizeof(f32),
+                          MTL::ResourceStorageModeShared));
+    auto yBuffer = NS::TransferPtr(
+        device->newBuffer(inputs.y.data(), inputs.y.size() * sizeof(f32),
+                          MTL::ResourceStorageModeShared));
+    auto xBuffer = NS::TransferPtr(device->newBuffer(
+        n_features * sizeof(f32), MTL::ResourceStorageModeShared));
+    auto ABuffer = NS::TransferPtr(device->newBuffer(
+        std::size_t(n_features) * n_features * sizeof(f32),
+        MTL::ResourceStorageModeShared));
+    auto bBuffer = NS::TransferPtr(device->newBuffer(
+        n_features * sizeof(f32), MTL::ResourceStorageModeShared));
+    if (!XBuffer || !yBuffer || !xBuffer || !ABuffer || !bBuffer)
+        throw std::runtime_error("Metal buffer allocation failed");
+
+    // CG uses x as its initial guess, so start from zero.
+    std::fill_n(static_cast<f32 *>(xBuffer->contents()), n_features, 0.0f);
+
+    auto queue = NS::TransferPtr(device->newCommandQueue());
+    if (!queue)
+        throw std::runtime_error("Metal command queue creation failed");
+
+    NS::Error *error = nullptr;
+    auto library = NS::TransferPtr(device->newLibrary(
+        NS::String::string(METALLIB_PATH, NS::UTF8StringEncoding), &error));
+    if (!library)
+        throw std::runtime_error("Metal library load failed");
+
+    auto load_pipeline = [&](const char *name) {
+        auto function = NS::TransferPtr(library->newFunction(
+            NS::String::string(name, NS::UTF8StringEncoding)));
+        if (!function)
+            throw std::runtime_error(std::string("Metal kernel not found: ") +
+                                     name);
+        auto pipeline = NS::TransferPtr(
+            device->newComputePipelineState(function.get(), &error));
+        if (!pipeline)
+            throw std::runtime_error(
+                std::string("Metal pipeline creation failed: ") + name);
+        return pipeline;
+    };
+
+    auto mm_tn = load_pipeline("mm_tn");
+    auto mm_t1d = load_pipeline("mm_t1d");
+    auto mm_n1d = load_pipeline("mm_n1d");
+    auto mm_n1d_b = load_pipeline("mm_n1d_b");
+    auto blocked_dot = load_pipeline("blocked_dot_prod");
+    auto blocked_self_dot = load_pipeline("blocked_self_dot_prod");
+    auto reduce_sum = load_pipeline("vec_reduce_sum");
+    auto matrix_update = load_pipeline("matrix_update");
+
+    kernels::GemmTNPipelines gemm_tn_pipelines{*mm_tn.get()};
+    kernels::GemmT1dPipelines gemm_t1d_pipelines{*mm_t1d.get()};
+    kernels::GemmN1dPipelines gemm_n1d_pipelines{*mm_n1d.get()};
+    kernels::GemmN1dBPipelines gemm_n1d_b_pipelines{*mm_n1d_b.get()};
+    kernels::VecDotProdPipelines dot_pipelines{
+        *blocked_dot.get(), *reduce_sum.get()};
+    kernels::VecSelfDotProdPipelines self_dot_pipelines{
+        *blocked_self_dot.get(), *reduce_sum.get()};
+    kernels::MatrixUpdatePipelines update_pipelines{*matrix_update.get()};
+    kernels::ConjugateGradientLinearSystemPipelines pipelines{
+        gemm_n1d_b_pipelines, gemm_t1d_pipelines, gemm_n1d_pipelines,
+        self_dot_pipelines, dot_pipelines, update_pipelines};
+
+    NS::SharedPtr<MTL::CommandBuffer> last_cmd;
+    std::vector<compute::PendingMetalKernel> pending_kernels;
+    compute::MetalOpContext ctx(queue, last_cmd, pending_kernels);
+
+    // Solve the normal equations (X^T X)x = X^T y.
+    kernels::mm_tn(ctx, gemm_tn_pipelines, XBuffer.get(), XBuffer.get(),
+                   ABuffer.get(), n_features, n_samples, n_features, Tile);
+    kernels::mm_t1d(ctx, gemm_t1d_pipelines, XBuffer.get(), yBuffer.get(),
+                    bBuffer.get(), n_features, n_samples, 256);
+    kernels::solve_linear_system_conjugate_gradient(
+        ctx, pipelines, ABuffer.get(), xBuffer.get(), bBuffer.get(), n_features);
+
+    constexpr f32 tolerance = 1e-4f;
+    const auto *result = static_cast<const f32 *>(xBuffer->contents());
+    for (u32 i = 0; i < n_features; i++) {
+        if (!std::isfinite(result[i]) ||
+            std::abs(result[i] - inputs.expected_x[i]) > tolerance)
+            throw std::runtime_error(
+                "Metal Conjugate Gradient OLS coefficient mismatch at feature " +
+                std::to_string(i));
+    }
+
+    // Include normal-equation formation, initialization, and every CG step.
+    double duration = 0;
+    for (const auto &pending : pending_kernels) {
+        duration += (pending.cmd->GPUEndTime() - pending.cmd->GPUStartTime()) *
+                    1000.0;
+    }
+    return duration;
+}
+
 int main() {
     try {
         constexpr u32 n_samples = 4096;
         constexpr u32 n_features = 1000;
         constexpr u32 Tile = 32;
-        const double duration =
+        const double cholesky_duration =
             metal_cholesky_ols_benchmark(n_samples, n_features, Tile);
         std::cout << "Metal OLS Cholesky (samples=" << n_samples
-                  << ", features=" << n_features << "): " << duration
+                  << ", features=" << n_features << "): " << cholesky_duration
+                  << " ms\n";
+        const double conjugate_gradient_duration =
+            metal_conjugate_gradient_ols_benchmark(n_samples, n_features, Tile);
+        std::cout << "Metal OLS Conjugate Gradient (samples=" << n_samples
+                  << ", features=" << n_features
+                  << "): " << conjugate_gradient_duration
                   << " ms\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
