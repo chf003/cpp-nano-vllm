@@ -87,7 +87,7 @@ void cpu_cholesky(const f32 *A, const f32 *y, f32 *x, u32 N) {
 }
 
 void blocked_cholesky_decompose(compute::MetalOpContext &ctx,
-                                CholeskyPipelines &pipelines, MTL::Buffer *A,
+                                CholeskyPipelines &pipelines, BufferView A,
                                 const u32 N, const u32 Tile) {
     /* compute blocked cholesky decompose in metal
      * A = L L^T, where L is lower triangular
@@ -103,7 +103,7 @@ void blocked_cholesky_decompose(compute::MetalOpContext &ctx,
         // L11
         auto &L11_pipeline = pipelines.l11;
         encoder->setComputePipelineState(&L11_pipeline);
-        encoder->setBuffer(A, 0, 0);
+        encoder->setBuffer(A.buffer, A.byte_offset, 0);
         encoder->setBytes(&N, sizeof(u32), 1);
         encoder->setBytes(&start, sizeof(u32), 2);
         encoder->setBytes(&Tile, sizeof(u32), 3);
@@ -131,9 +131,8 @@ void blocked_cholesky_decompose(compute::MetalOpContext &ctx,
     encoder->endEncoding();
 }
 void blocked_cholesky(compute::MetalOpContext &ctx,
-                      CholeskyPipelines &pipelines,
-                      MTL::Buffer *A, MTL::Buffer *y, MTL::Buffer *x,
-                      const u32 N, const u32 Tile) {
+                      CholeskyPipelines &pipelines, BufferView A, BufferView y,
+                      BufferView x, const u32 N, const u32 Tile) {
     // A, y will be used in place
     // caller should be responsible for passing in a copy if necessary
     // suppose Tile size, A valid
@@ -144,8 +143,8 @@ void blocked_cholesky(compute::MetalOpContext &ctx,
     auto *cmd = ctx.command_buffer();
 
     // init intermediate x
-    MTL::Buffer *intermediate =
-        ctx.device()->newBuffer(N * sizeof(f32), MTL::ResourceStorageModeShared);
+    MTL::Buffer *intermediate = ctx.device()->newBuffer(
+        N * sizeof(f32), MTL::ResourceStorageModeShared);
 
     {
         // solve Lx = y
@@ -156,9 +155,9 @@ void blocked_cholesky(compute::MetalOpContext &ctx,
             u32 start = i * Tile;
             // compute x1
             encoder->setComputePipelineState(&pipelines.forward_x1);
-            encoder->setBuffer(A, 0, 0);
+            encoder->setBuffer(A.buffer, A.byte_offset, 0);
             encoder->setBuffer(intermediate, 0, 1);
-            encoder->setBuffer(y, 0, 2);
+            encoder->setBuffer(y.buffer, y.byte_offset, 2);
             encoder->setBytes(&N, sizeof(u32), 3);
             encoder->setBytes(&start, sizeof(u32), 4);
             encoder->setBytes(&Tile, sizeof(u32), 5);
@@ -187,8 +186,8 @@ void blocked_cholesky(compute::MetalOpContext &ctx,
 
             // compute x2
             encoder->setComputePipelineState(&pipelines.backward_x2);
-            encoder->setBuffer(A, 0, 0);
-            encoder->setBuffer(x, 0, 1);
+            encoder->setBuffer(A.buffer, A.byte_offset, 0);
+            encoder->setBuffer(x.buffer, x.byte_offset, 1);
             encoder->setBuffer(intermediate, 0, 2);
             encoder->setBytes(&N, sizeof(u32), 3);
             encoder->setBytes(&end, sizeof(u32), 4);

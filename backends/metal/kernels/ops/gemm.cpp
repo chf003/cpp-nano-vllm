@@ -8,8 +8,8 @@
 namespace kernels {
 
 void mm_tn(compute::MetalOpContext &ctx, GemmTNPipelines &pipelines,
-           const MTL::Buffer *A, const MTL::Buffer *B, MTL::Buffer *Output,
-           const u32 M, const u32 K, const u32 N, const u32 Tile) {
+           BufferView A, BufferView B, BufferView Output, const u32 M,
+           const u32 K, const u32 N, const u32 Tile) {
     auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid_x = (N + Tile - 1) / Tile;
@@ -17,9 +17,9 @@ void mm_tn(compute::MetalOpContext &ctx, GemmTNPipelines &pipelines,
     const auto shared_bytes = ((Tile * Tile * sizeof(f32) + 15) / 16) * 16;
 
     encoder->setComputePipelineState(&pipelines.mm_tn);
-    encoder->setBuffer(A, 0, 0);
-    encoder->setBuffer(B, 0, 1);
-    encoder->setBuffer(Output, 0, 2);
+    encoder->setBuffer(A.buffer, A.byte_offset, 0);
+    encoder->setBuffer(B.buffer, B.byte_offset, 1);
+    encoder->setBuffer(Output.buffer, Output.byte_offset, 2);
     encoder->setBytes(&M, sizeof(u32), 3);
     encoder->setBytes(&K, sizeof(u32), 4);
     encoder->setBytes(&N, sizeof(u32), 5);
@@ -33,17 +33,17 @@ void mm_tn(compute::MetalOpContext &ctx, GemmTNPipelines &pipelines,
 }
 
 void mm_t1d(compute::MetalOpContext &ctx, GemmT1dPipelines &pipelines,
-            const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
-            const u32 M, const u32 K, const u32 Tile) {
+            BufferView X, BufferView y, BufferView Output, const u32 M,
+            const u32 K, const u32 Tile) {
     auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
 
     encoder->setComputePipelineState(&pipelines.mm_t1d);
-    encoder->setBuffer(X, 0, 0);
-    encoder->setBuffer(y, 0, 1);
-    encoder->setBuffer(Output, 0, 2);
+    encoder->setBuffer(X.buffer, X.byte_offset, 0);
+    encoder->setBuffer(y.buffer, y.byte_offset, 1);
+    encoder->setBuffer(Output.buffer, Output.byte_offset, 2);
     encoder->setBytes(&M, sizeof(u32), 3);
     encoder->setBytes(&K, sizeof(u32), 4);
     encoder->setBytes(&Tile, sizeof(u32), 5);
@@ -54,17 +54,17 @@ void mm_t1d(compute::MetalOpContext &ctx, GemmT1dPipelines &pipelines,
 }
 
 void mm_n1d(compute::MetalOpContext &ctx, GemmN1dPipelines &pipelines,
-            const MTL::Buffer *X, const MTL::Buffer *y, MTL::Buffer *Output,
-            const u32 M, const u32 K, const u32 Tile) {
+            BufferView X, BufferView y, BufferView Output, const u32 M,
+            const u32 K, const u32 Tile) {
     auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
 
     encoder->setComputePipelineState(&pipelines.mm_n1d);
-    encoder->setBuffer(X, 0, 0);
-    encoder->setBuffer(y, 0, 1);
-    encoder->setBuffer(Output, 0, 2);
+    encoder->setBuffer(X.buffer, X.byte_offset, 0);
+    encoder->setBuffer(y.buffer, y.byte_offset, 1);
+    encoder->setBuffer(Output.buffer, Output.byte_offset, 2);
     encoder->setBytes(&M, sizeof(u32), 3);
     encoder->setBytes(&K, sizeof(u32), 4);
     encoder->setBytes(&Tile, sizeof(u32), 5);
@@ -75,19 +75,19 @@ void mm_n1d(compute::MetalOpContext &ctx, GemmN1dPipelines &pipelines,
 }
 
 void mm_n1d_b(compute::MetalOpContext &ctx, GemmN1dBPipelines &pipelines,
-              const MTL::Buffer *X, const MTL::Buffer *y, const MTL::Buffer *b,
-              MTL::Buffer *Output, const u32 M, const u32 K, const f32 alpha,
-              const f32 beta, const u32 Tile) {
+              BufferView X, BufferView y, BufferView b, BufferView Output,
+              const u32 M, const u32 K, const f32 alpha, const f32 beta,
+              const u32 Tile) {
     auto *cmd = ctx.command_buffer();
     auto *encoder = cmd->computeCommandEncoder();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
     const auto shared_bytes = ((Tile * sizeof(f32) + 15) / 16) * 16;
 
     encoder->setComputePipelineState(&pipelines.mm_n1d_b);
-    encoder->setBuffer(X, 0, 0);
-    encoder->setBuffer(y, 0, 1);
-    encoder->setBuffer(b, 0, 2);
-    encoder->setBuffer(Output, 0, 3);
+    encoder->setBuffer(X.buffer, X.byte_offset, 0);
+    encoder->setBuffer(y.buffer, y.byte_offset, 1);
+    encoder->setBuffer(b.buffer, b.byte_offset, 2);
+    encoder->setBuffer(Output.buffer, Output.byte_offset, 3);
     encoder->setBytes(&M, sizeof(u32), 4);
     encoder->setBytes(&K, sizeof(u32), 5);
     encoder->setBytes(&alpha, sizeof(f32), 6);
@@ -100,8 +100,8 @@ void mm_n1d_b(compute::MetalOpContext &ctx, GemmN1dBPipelines &pipelines,
 }
 
 void mm_quadratic(compute::MetalOpContext &ctx,
-                  GemmQuadraticMMPipelines &pipelines, const MTL::Buffer *X,
-                  const MTL::Buffer *y, MTL::Buffer *output, const u32 M,
+                  GemmQuadraticMMPipelines &pipelines, BufferView X,
+                  BufferView y, BufferView output, const u32 M,
                   const u32 Tile) {
     MTL::CommandBuffer *cmd = ctx.command_buffer();
     const u32 block_per_grid = (M + Tile - 1) / Tile;
@@ -115,8 +115,8 @@ void mm_quadratic(compute::MetalOpContext &ctx,
 
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.mm_quadratic);
-        encoder->setBuffer(X, 0, 0);
-        encoder->setBuffer(y, 0, 1);
+        encoder->setBuffer(X.buffer, X.byte_offset, 0);
+        encoder->setBuffer(y.buffer, y.byte_offset, 1);
         encoder->setBuffer(intermediate.get(), 0, 2);
         encoder->setBytes(&M, sizeof(u32), 3);
         encoder->setBytes(&Tile, sizeof(u32), 4);
@@ -131,7 +131,7 @@ void mm_quadratic(compute::MetalOpContext &ctx,
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.vec_reduce_sum);
         encoder->setBuffer(intermediate.get(), 0, 0);
-        encoder->setBuffer(output, 0, 1);
+        encoder->setBuffer(output.buffer, output.byte_offset, 1);
         encoder->setBytes(&block_per_grid, sizeof(u32), 2);
         encoder->setThreadgroupMemoryLength(shared_bytes, 0);
         encoder->dispatchThreadgroups(MTL::Size(1, 1, 1),

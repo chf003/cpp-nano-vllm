@@ -6,18 +6,18 @@
 namespace kernels {
 
 void matrix_add(compute::MetalOpContext &ctx, MatrixAddPipelines &pipelines,
-                MTL::Buffer *A, MTL::Buffer *B, MTL::Buffer *Output,
-                const f32 alpha, const f32 beta, const u32 M, const u32 N,
-                const u32 dim_y, const u32 dim_x) {
+                BufferView A, BufferView B, BufferView Output, const f32 alpha,
+                const f32 beta, const u32 M, const u32 N, const u32 dim_y,
+                const u32 dim_x) {
     auto *cmd = ctx.command_buffer();
     // TODO: check dimy, dimx valid
     auto *encoder = cmd->computeCommandEncoder();
     u32 grid_dim_x = (N + dim_x - 1) / dim_x;
     u32 grid_dim_y = (M + dim_y - 1) / dim_y;
     encoder->setComputePipelineState(&pipelines.matrix_add);
-    encoder->setBuffer(A, 0, 0);
-    encoder->setBuffer(B, 0, 1);
-    encoder->setBuffer(Output, 0, 2);
+    encoder->setBuffer(A.buffer, A.byte_offset, 0);
+    encoder->setBuffer(B.buffer, B.byte_offset, 1);
+    encoder->setBuffer(Output.buffer, Output.byte_offset, 2);
     encoder->setBytes(&alpha, sizeof(f32), 3);
     encoder->setBytes(&beta, sizeof(f32), 4);
     encoder->setBytes(&M, sizeof(u32), 5);
@@ -28,8 +28,8 @@ void matrix_add(compute::MetalOpContext &ctx, MatrixAddPipelines &pipelines,
 }
 
 void matrix_add_update(compute::MetalOpContext &ctx,
-                       MatrixUpdatePipelines &pipelines, MTL::Buffer *A,
-                       MTL::Buffer *B, const float alpha, const float beta,
+                       MatrixUpdatePipelines &pipelines, BufferView A,
+                       BufferView B, const float alpha, const float beta,
                        const u32 M, const u32 N, const u32 dim_y,
                        const u32 dim_x) {
     auto *cmd = ctx.command_buffer();
@@ -38,8 +38,8 @@ void matrix_add_update(compute::MetalOpContext &ctx,
     u32 grid_dim_x = (N + dim_x - 1) / dim_x;
     u32 grid_dim_y = (M + dim_y - 1) / dim_y;
     encoder->setComputePipelineState(&pipelines.matrix_update);
-    encoder->setBuffer(A, 0, 0);
-    encoder->setBuffer(B, 0, 1);
+    encoder->setBuffer(A.buffer, A.byte_offset, 0);
+    encoder->setBuffer(B.buffer, B.byte_offset, 1);
     encoder->setBytes(&alpha, sizeof(f32), 2);
     encoder->setBytes(&beta, sizeof(f32), 3);
     encoder->setBytes(&M, sizeof(u32), 4);
@@ -50,7 +50,7 @@ void matrix_add_update(compute::MetalOpContext &ctx,
 }
 
 void dot_prod(compute::MetalOpContext &ctx, VecDotProdPipelines &pipelines,
-              MTL::Buffer *a, MTL::Buffer *b, MTL::Buffer *output, const u32 M,
+              BufferView a, BufferView b, BufferView output, const u32 M,
               const u32 block_dim) {
     auto *cmd = ctx.command_buffer();
     // TODO: check block_dim valid
@@ -67,8 +67,8 @@ void dot_prod(compute::MetalOpContext &ctx, VecDotProdPipelines &pipelines,
         // blocked dot prod -> intermediate
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.blocked_dot_prod);
-        encoder->setBuffer(a, 0, 0);
-        encoder->setBuffer(b, 0, 1);
+        encoder->setBuffer(a.buffer, a.byte_offset, 0);
+        encoder->setBuffer(b.buffer, b.byte_offset, 1);
         encoder->setBuffer(intermediate, 0, 2);
         encoder->setBytes(&M, sizeof(u32), 3);
         encoder->setThreadgroupMemoryLength(shared_bytes, 0);
@@ -84,7 +84,7 @@ void dot_prod(compute::MetalOpContext &ctx, VecDotProdPipelines &pipelines,
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.vec_reduce_sum);
         encoder->setBuffer(intermediate, 0, 0);
-        encoder->setBuffer(output, 0, 1);
+        encoder->setBuffer(output.buffer, output.byte_offset, 1);
         encoder->setBytes(&blockPerGrid, sizeof(u32), 2);
         encoder->setThreadgroupMemoryLength(shared_bytes, 0);
         encoder->dispatchThreadgroups(MTL::Size(1, 1, 1),
@@ -96,9 +96,8 @@ void dot_prod(compute::MetalOpContext &ctx, VecDotProdPipelines &pipelines,
 }
 
 void self_dot_prod(compute::MetalOpContext &ctx,
-                   VecSelfDotProdPipelines &pipelines,
-                   MTL::Buffer *a, MTL::Buffer *output, const u32 M,
-                   const u32 block_dim) {
+                   VecSelfDotProdPipelines &pipelines, BufferView a,
+                   BufferView output, const u32 M, const u32 block_dim) {
     auto *cmd = ctx.command_buffer();
     // TODO: check block_dim valid
 
@@ -114,7 +113,7 @@ void self_dot_prod(compute::MetalOpContext &ctx,
         // blocked dot prod -> intermediate
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.blocked_self_dot_prod);
-        encoder->setBuffer(a, 0, 0);
+        encoder->setBuffer(a.buffer, a.byte_offset, 0);
         encoder->setBuffer(intermediate, 0, 1);
         encoder->setBytes(&M, sizeof(u32), 2);
         encoder->setThreadgroupMemoryLength(shared_bytes, 0);
@@ -130,7 +129,7 @@ void self_dot_prod(compute::MetalOpContext &ctx,
         auto *encoder = cmd->computeCommandEncoder();
         encoder->setComputePipelineState(&pipelines.vec_reduce_sum);
         encoder->setBuffer(intermediate, 0, 0);
-        encoder->setBuffer(output, 0, 1);
+        encoder->setBuffer(output.buffer, output.byte_offset, 1);
         encoder->setBytes(&blockPerGrid, sizeof(u32), 2);
         encoder->setThreadgroupMemoryLength(shared_bytes, 0);
         encoder->dispatchThreadgroups(MTL::Size(1, 1, 1),

@@ -1,4 +1,5 @@
 #pragma once
+#include "common.hpp"
 #include "compute/dtype.hpp"
 #include "gemm.hpp"
 #include "matrix_ops.hpp"
@@ -24,8 +25,7 @@ struct ConjugateGradientLinearSystemPipelines {
 
 void solve_linear_system_conjugate_gradient(
     compute::MetalOpContext &ctx,
-    ConjugateGradientLinearSystemPipelines &pipelines, const MTL::Buffer *A,
-    MTL::Buffer *x, const MTL::Buffer *b, const u32 M,
-    const f32 threshold = 1e-6);
+    ConjugateGradientLinearSystemPipelines &pipelines, BufferView A,
+    BufferView x, BufferView b, const u32 M, const f32 threshold = 1e-6);
 
 } // namespace kernels

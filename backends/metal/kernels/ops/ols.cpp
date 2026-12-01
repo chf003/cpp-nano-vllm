@@ -10,24 +10,23 @@
 
 namespace kernels {
 
-void cholesky_ols(compute::MetalOpContext &ctx,
-                  OLSCholeskyPipelines &pipelines,
-                  MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
-                  const u32 n_samples, const u32 n_features, const u32 Tile) {
+void cholesky_ols(compute::MetalOpContext &ctx, OLSCholeskyPipelines &pipelines,
+                  BufferView X, BufferView y, BufferView x, const u32 n_samples,
+                  const u32 n_features, const u32 Tile) {
     auto *cmd = ctx.command_buffer();
     // A=X^T X
     MTL::Buffer *A = ctx.device()->newBuffer(
         n_features * n_features * sizeof(f32), MTL::ResourceStorageModeShared);
     MTL::Buffer *b = ctx.device()->newBuffer(n_features * sizeof(f32),
-                                            MTL::ResourceStorageModeShared);
+                                             MTL::ResourceStorageModeShared);
     // TODO move to mm op
     {
         // launch A = X^T X mm kernel
         auto *encoder = cmd->computeCommandEncoder();
         u32 blockDim = (n_features + Tile - 1) / Tile;
         encoder->setComputePipelineState(&pipelines.mm_tn);
-        encoder->setBuffer(X, 0, 0);
-        encoder->setBuffer(X, 0, 1);
+        encoder->setBuffer(X.buffer, X.byte_offset, 0);
+        encoder->setBuffer(X.buffer, X.byte_offset, 1);
         encoder->setBuffer(A, 0, 2);
         encoder->setBytes(&n_features, sizeof(u32), 3);
         encoder->setBytes(&n_samples, sizeof(u32), 4);
@@ -46,8 +45,8 @@ void cholesky_ols(compute::MetalOpContext &ctx,
         uint temp_tile = 256;
         u32 blockDim = (n_features + temp_tile - 1) / temp_tile;
         encoder->setComputePipelineState(&pipelines.mm_t1d);
-        encoder->setBuffer(X, 0, 0);
-        encoder->setBuffer(y, 0, 1);
+        encoder->setBuffer(X.buffer, X.byte_offset, 0);
+        encoder->setBuffer(y.buffer, y.byte_offset, 1);
         encoder->setBuffer(b, 0, 2);
         encoder->setBytes(&n_features, sizeof(u32), 3);
         encoder->setBytes(&n_samples, sizeof(u32), 4);
@@ -68,7 +67,7 @@ void cholesky_ols(compute::MetalOpContext &ctx,
 
 void conjugate_gradient_ols(compute::MetalOpContext &ctx,
                             OLSConjugateGradientPipelines &pipelines,
-                            MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
+                            BufferView X, BufferView y, BufferView x,
                             const u32 n_samples, const u32 n_features,
                             const u32 Tile, const f32 tolerance) {
     auto A = NS::TransferPtr(ctx.device()->newBuffer(
@@ -83,7 +82,7 @@ void conjugate_gradient_ols(compute::MetalOpContext &ctx,
     GemmT1dPipelines gemm_t1d_pipelines{pipelines.mm_t1d};
     // Form the normal equations (X^T X)x = X^T y.
     mm_tn(ctx, gemm_tn_pipelines, X, X, A.get(), n_features, n_samples,
-           n_features, Tile);
+          n_features, Tile);
     mm_t1d(ctx, gemm_t1d_pipelines, X, y, b.get(), n_features, n_samples, 256);
     solve_linear_system_conjugate_gradient(
         ctx, pipelines.conjugate_gradient_pipelines, A.get(), x, b.get(),

@@ -1,4 +1,5 @@
 #pragma once
+#include "common.hpp"
 
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
@@ -23,13 +24,11 @@ struct CholeskyPipelines {
 };
 
 // Metal kernels
-// TODO: use buffer as input
 void blocked_cholesky_decompose(compute::MetalOpContext &ctx,
-                                CholeskyPipelines &pipelines, MTL::Buffer *A,
+                                CholeskyPipelines &pipelines, BufferView A,
                                 const u32 N, const u32 Tile);
 void blocked_cholesky(compute::MetalOpContext &ctx,
-                      CholeskyPipelines &pipelines,
-                      MTL::Buffer *A, MTL::Buffer *y, MTL::Buffer *x,
-                      const u32 N, const u32 Tile = 32);
+                      CholeskyPipelines &pipelines, BufferView A, BufferView y,
+                      BufferView x, const u32 N, const u32 Tile = 32);
 
 } // namespace kernels

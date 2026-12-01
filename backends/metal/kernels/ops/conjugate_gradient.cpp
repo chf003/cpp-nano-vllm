@@ -8,18 +8,25 @@
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/MTLCommandBuffer.hpp>
 #include <cmath>
+#include <cstddef>
 #include <numbers>
 
 namespace kernels {
+
+namespace {
+f32 read_scalar(BufferView view) {
+    const auto *bytes = static_cast<const std::byte *>(view.buffer->contents());
+    return *reinterpret_cast<const f32 *>(bytes + view.byte_offset);
+}
+} // namespace
 
 // r0 = b-Ax, p0 = r0
 // rho = r0*r0
 // suppose A symmatrix and positive definite
 void initialize_cg(compute::MetalOpContext &ctx,
                    ConjugateGradientLinearSystemPipelines &pipelines,
-                   const MTL::Buffer *A, const MTL::Buffer *x,
-                   const MTL::Buffer *b, MTL::Buffer *r, MTL::Buffer *p,
-                   MTL::Buffer *rho, const u32 M) {
+                   BufferView A, BufferView x, BufferView b, BufferView r,
+                   BufferView p, BufferView rho, const u32 M) {
     // r0 = b-Ax
     mm_n1d_b(ctx, pipelines.gemm_1d_b_pipelines, A, x, b, r, M, M, -1.0, 1.0);
 
@@ -39,10 +46,9 @@ void initialize_cg(compute::MetalOpContext &ctx,
 // beta = rho' / rho
 // p' = r' + beta * p
 void cg_step(compute::MetalOpContext &ctx,
-             ConjugateGradientLinearSystemPipelines &pipelines,
-             const MTL::Buffer *A, MTL::Buffer *x, MTL::Buffer *r,
-             MTL::Buffer *p, MTL::Buffer *q, MTL::Buffer *pq, MTL::Buffer *rho,
-             const u32 M) {
+             ConjugateGradientLinearSystemPipelines &pipelines, BufferView A,
+             BufferView x, BufferView r, BufferView p, BufferView q,
+             BufferView pq, BufferView rho, const u32 M) {
     // q = Ap
     mm_n1d(ctx, pipelines.gemm_n1d_pipelines, A, p, q, M, M);
 
@@ -50,8 +56,8 @@ void cg_step(compute::MetalOpContext &ctx,
     dot_prod(ctx, pipelines.vec_dot_pipelines, p, q, pq, M);
     // wait for cpu cync
     ctx.submit_and_wait("update p; compute q; compute alpha");
-    const f32 rho_original = static_cast<f32 *>(rho->contents())[0];
-    const f32 alpha = rho_original / static_cast<f32 *>(pq->contents())[0];
+    const f32 rho_original = read_scalar(rho);
+    const f32 alpha = rho_original / read_scalar(pq);
 
     // x' = x + alpha * p
     matrix_add_update(ctx, pipelines.matrix_add_update_pipelines, x, p, 1.0,
@@ -66,7 +72,7 @@ void cg_step(compute::MetalOpContext &ctx,
     ctx.submit_and_wait("update x; update r; compute rho");
 
     // beta = rho' / rho
-    const f32 beta = static_cast<f32 *>(rho->contents())[0] / rho_original;
+    const f32 beta = read_scalar(rho) / rho_original;
 
     // p' = r' + beta * p
     matrix_add_update(ctx, pipelines.matrix_add_update_pipelines, p, r, beta,
@@ -76,9 +82,9 @@ void cg_step(compute::MetalOpContext &ctx,
     ctx.submit_and_wait("compute beta; update p");
 }
 
-bool check_residual(MTL::Buffer *rho, const f32 tolerance) {
+bool check_residual(BufferView rho, const f32 tolerance) {
     // get residual from rho
-    const f32 residual = static_cast<float *>(rho->contents())[0];
+    const f32 residual = read_scalar(rho);
     if (std::sqrt(residual) < tolerance) {
         return true;
     }
@@ -88,8 +94,8 @@ bool check_residual(MTL::Buffer *rho, const f32 tolerance) {
 // entry point
 void solve_linear_system_conjugate_gradient(
     compute::MetalOpContext &ctx,
-    ConjugateGradientLinearSystemPipelines &pipelines, const MTL::Buffer *A,
-    MTL::Buffer *x, const MTL::Buffer *b, const u32 M, f32 tolerance) {
+    ConjugateGradientLinearSystemPipelines &pipelines, BufferView A,
+    BufferView x, BufferView b, const u32 M, f32 tolerance) {
     // init r, p, q, rho, pq buffers
     // suppose input x already initialized
     NS::SharedPtr<MTL::Buffer> r = NS::TransferPtr(ctx.device()->newBuffer(

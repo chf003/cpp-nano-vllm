@@ -1,4 +1,5 @@
 #pragma once
+#include "common.hpp"
 
 #include "cholesky.hpp"
 #include "compute/dtype.hpp"
@@ -14,11 +15,9 @@ struct OLSCholeskyPipelines {
     MTL::ComputePipelineState &mm_t1d;
 };
 
-void cholesky_ols(compute::MetalOpContext &ctx,
-                  OLSCholeskyPipelines &pipelines,
-                  MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
-                  const u32 n_samples, const u32 n_features,
-                  const u32 Tile = 32);
+void cholesky_ols(compute::MetalOpContext &ctx, OLSCholeskyPipelines &pipelines,
+                  BufferView X, BufferView y, BufferView x, const u32 n_samples,
+                  const u32 n_features, const u32 Tile = 32);
 
 struct OLSConjugateGradientPipelines {
     ConjugateGradientLinearSystemPipelines &conjugate_gradient_pipelines;
@@ -31,9 +30,8 @@ struct OLSConjugateGradientPipelines {
 // tolerance is the CG residual-norm stopping threshold.
 void conjugate_gradient_ols(compute::MetalOpContext &ctx,
                             OLSConjugateGradientPipelines &pipelines,
-                            MTL::Buffer *X, MTL::Buffer *y, MTL::Buffer *x,
+                            BufferView X, BufferView y, BufferView x,
                             const u32 n_samples, const u32 n_features,
-                            const u32 Tile = 32,
-                            const f32 tolerance = 1e-6f);
+                            const u32 Tile = 32, const f32 tolerance = 1e-6f);
 
 } // namespace kernels
