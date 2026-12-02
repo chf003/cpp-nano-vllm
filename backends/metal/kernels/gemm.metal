@@ -55,6 +55,57 @@ mm_tn(device const float *A [[buffer(0)]], device const float *B [[buffer(1)]],
     }
 }
 
+// AB^T
+// A: M*K
+// B: N*K -> B^T: K*N
+// Output: M * N
+kernel void
+mm_nt(device const float *A [[buffer(0)]], device const float *B [[buffer(1)]],
+      device float *Output [[buffer(2)]], constant uint &M [[buffer(3)]],
+      constant uint &K [[buffer(4)]], constant uint &N [[buffer(5)]],
+      constant uint &Tile [[buffer(6)]],
+      uint3 threadIdx [[thread_position_in_threadgroup]],
+      uint3 blockIdx [[threadgroup_position_in_grid]],
+      threadgroup float *sA [[threadgroup(0)]],
+      threadgroup float *sB [[threadgroup(1)]]) {
+    // row, col in output matrix
+    // blockDim = (Tile, Tile)
+    uint tx = threadIdx.x, ty = threadIdx.y;
+    uint row = blockIdx.y * Tile + threadIdx.y;
+    uint col = blockIdx.x * Tile + threadIdx.x;
+
+    float acc = 0.0f;
+    for (uint base = 0; base < K; base += Tile) {
+        uint k = base + threadIdx.x;
+        // load sA
+        // [row, k] in A
+        // make sure tx load continuous memory
+        uint arow = blockIdx.y * Tile + threadIdx.y;
+        sA[ty * Tile + tx] = (k < K && arow < M) ? A[arow * K + k] : 0.0f;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        // load sB
+        // [k, col] in B^T -> [col, k] in B
+        // tx is always the col
+        uint brow = blockIdx.x * Tile + threadIdx.y;
+        sB[ty * Tile + tx] = (k < K && brow < N) ? B[brow * K + k] : 0.0f;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        // compute tile matrix multiplication
+        // add to acc
+        for (uint i = 0; i < Tile; i++) {
+            // sA [row, i] * sB [col, i]
+            acc += sA[ty * Tile + i] * sB[tx * Tile + i];
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    // write to Output
+    if (row < M && col < N) {
+        Output[row * N + col] = acc;
+    }
+}
+
 // X^T y
 // X: K*M, y: K*1
 // Output: M*1
