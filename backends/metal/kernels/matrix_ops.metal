@@ -151,3 +151,86 @@ kernel void vec_reduce_sum(device const float *a [[buffer(0)]],
         output[0] = acc;
     }
 }
+
+// arg max
+// row length = num_total_token_ids > 50k
+kernel void vec_blocked_argmax(device const float *a [[buffer(0)]],
+                               device uint *intermediate [[buffer(1)]],
+                               constant uint &M [[buffer(2)]],
+                               uint3 threadIdx
+                               [[thread_position_in_threadgroup]],
+                               uint3 blockIdx [[threadgroup_position_in_grid]],
+                               uint3 blockDim
+                               [[dispatch_threads_per_threadgroup]],
+                               threadgroup float *sval [[threadgroup(0)]],
+                               threadgroup uint *sidx [[threadgroup(1)]]) {
+    uint tx = threadIdx.x;
+    uint gx = blockIdx.x * blockDim.x + tx;
+    // load block to shared memory
+    sval[tx] = (gx < M) ? a[gx] : -INFINITY;
+    sidx[tx] = gx;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    // reduce argmax
+    for (uint active = blockDim.x; active > 1; active = (active + 1) / 2) {
+        uint h = (active + 1) / 2;
+        if (tx < active && tx + h < active) {
+            if (sval[tx] < sval[tx + h] ||
+                (sval[tx] == sval[tx + h] && sidx[tx + h] < sidx[tx])) {
+                sval[tx] = sval[tx + h];
+                sidx[tx] = sidx[tx + h];
+            }
+            // else continue
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    if (tx == 0) {
+        intermediate[blockIdx.x] = sidx[0];
+    }
+}
+
+// arg max reduce
+kernel void
+vec_reduce_blocked_arg_max(device const float *a [[buffer(0)]],
+                           device const uint *intermediate [[buffer(1)]],
+                           device uint *output [[buffer(2)]],
+                           constant uint &M [[buffer(3)]],
+                           uint3 threadIdx [[thread_position_in_threadgroup]],
+                           uint3 blockDim [[dispatch_threads_per_threadgroup]],
+                           threadgroup float *sval [[threadgroup(0)]],
+                           threadgroup uint *sidx [[threadgroup(1)]]) {
+    // suppose 1 block
+    uint tx = threadIdx.x;
+    sval[tx] = -INFINITY;
+    sidx[tx] = 0;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    for (uint gx = tx; gx < M; gx += blockDim.x) {
+        uint index = intermediate[gx];
+        float target = a[index];
+        if (sval[tx] < target) {
+            sval[tx] = target;
+            sidx[tx] = index;
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    // reduce argmax
+    for (uint active = blockDim.x; active > 1; active = (active + 1) / 2) {
+        uint h = (active + 1) / 2;
+        if (tx < active && tx + h < active) {
+            if (sval[tx] < sval[tx + h] ||
+                (sval[tx] == sval[tx + h] && sidx[tx + h] < sidx[tx])) {
+                sval[tx] = sval[tx + h];
+                sidx[tx] = sidx[tx + h];
+            }
+            // else continue
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    if (tx == 0) {
+        output[0] = sidx[0];
+    }
+}

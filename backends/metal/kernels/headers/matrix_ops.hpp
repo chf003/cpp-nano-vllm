@@ -50,4 +50,14 @@ void self_dot_prod(compute::MetalOpContext &ctx,
                    VecSelfDotProdPipelines &pipelines, BufferView a,
                    BufferView output, const u32 M, const u32 block_dim = 256);
 
+struct VecBlockedArgmax {
+    MTL::ComputePipelineState &vec_blocked_argmax;
+    MTL::ComputePipelineState &vec_reduce_blocked_arg_max;
+};
+
+void vec_blocked_argmax(compute::MetalOpContext &ctx,
+                        VecBlockedArgmax &pipelines, BufferView a,
+                        BufferView output, const u32 M,
+                        const u32 block_dim = 256);
+
 } // namespace kernels

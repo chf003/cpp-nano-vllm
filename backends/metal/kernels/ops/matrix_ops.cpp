@@ -1,5 +1,6 @@
 #include "matrix_ops.hpp"
 #include "compute/dtype.hpp"
+#include <Foundation/NSSharedPtr.hpp>
 #include <Metal/MTLBuffer.hpp>
 #include <Metal/Metal.hpp>
 
@@ -138,6 +139,52 @@ void self_dot_prod(compute::MetalOpContext &ctx,
     }
 
     intermediate->release();
+}
+
+void vec_blocked_argmax(compute::MetalOpContext &ctx,
+                        VecBlockedArgmax &pipelines, BufferView a,
+                        BufferView output, const u32 M, const u32 block_dim) {
+    auto *cmd = ctx.command_buffer();
+    // TODO: check block_dim valid
+
+    // both f32, u32 share the same byte length
+    const auto shared_bytes = ((block_dim * sizeof(f32) + 15) / 16) * 16;
+
+    u32 blockPerGrid = (M + block_dim - 1) / block_dim;
+    NS::SharedPtr<MTL::Buffer> intermediate =
+        NS::TransferPtr(ctx.device()->newBuffer(
+            blockPerGrid * sizeof(f32), MTL::ResourceStorageModeShared));
+
+    {
+        // blocked arg max -> intermediate
+        auto *encoder = cmd->computeCommandEncoder();
+        encoder->setComputePipelineState(&pipelines.vec_blocked_argmax);
+        encoder->setBuffer(a.buffer, a.byte_offset, 0);
+        encoder->setBuffer(intermediate.get(), 0, 1);
+        encoder->setBytes(&M, sizeof(u32), 2);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 0);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 1);
+        encoder->dispatchThreadgroups(MTL::Size(blockPerGrid, 1, 1),
+                                      MTL::Size(block_dim, 1, 1));
+        encoder->endEncoding();
+    }
+
+    {
+        // reduce argmax over intermediate
+        // 1 block
+        // suppose output is buffer with (1) shape
+        auto *encoder = cmd->computeCommandEncoder();
+        encoder->setComputePipelineState(&pipelines.vec_reduce_blocked_arg_max);
+        encoder->setBuffer(a.buffer, a.byte_offset, 0);
+        encoder->setBuffer(intermediate.get(), 0, 1);
+        encoder->setBuffer(output.buffer, output.byte_offset, 2);
+        encoder->setBytes(&blockPerGrid, sizeof(u32), 3);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 0);
+        encoder->setThreadgroupMemoryLength(shared_bytes, 1);
+        encoder->dispatchThreadgroups(MTL::Size(1, 1, 1),
+                                      MTL::Size(block_dim, 1, 1));
+        encoder->endEncoding();
+    }
 }
 
 } // namespace kernels
