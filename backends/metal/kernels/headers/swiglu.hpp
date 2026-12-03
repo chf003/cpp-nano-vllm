@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
+#include "gemm.hpp"
 #include <Metal/MTLComputePipeline.hpp>
 #include <Metal/Metal.hpp>
 
@@ -18,5 +19,14 @@ struct SiluMulPipelines {
 void silu_mul(compute::MetalOpContext &ctx, SiluMulPipelines &pipelines,
               BufferView Z, BufferView X, u32 T, u32 I, u32 block_dim_x = 32,
               u32 block_dim_y = 32);
+
+struct SwiGLUPipelines {
+    GemmNTPipelines &gemm_nt_pipelines;
+    SiluMulPipelines &silu_mul_pipelines;
+};
+
+void swiglu(compute::MetalOpContext &ctx, SwiGLUPipelines &pipelines,
+            BufferView X, BufferView W1, BufferView W2, uint T, uint D, uint I,
+            u32 block_dim_x = 32, u32 block_dim_y = 32);
 
 } // namespace kernels
