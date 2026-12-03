@@ -28,6 +28,16 @@ void mm_nt(compute::MetalOpContext &ctx, GemmNTPipelines &pipelines,
            BufferView A, BufferView B, BufferView Output, const u32 M,
            const u32 K, const u32 N, const u32 Tile = 32);
 
+struct GemmNNPipelines {
+    MTL::ComputePipelineState &mm_nn;
+};
+
+// A B
+// A: M*K, B: K*N, Output: M*N
+void mm_nn(compute::MetalOpContext &ctx, GemmNNPipelines &pipelines,
+           BufferView A, BufferView B, BufferView Output, const u32 M,
+           const u32 K, const u32 N, const u32 Tile = 32);
+
 struct GemmT1dPipelines {
     MTL::ComputePipelineState &mm_t1d;
 };
