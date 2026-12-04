@@ -58,5 +58,5 @@ add_library(metal_kernel_ops STATIC ${METAL_HOST_SOURCES})
 target_compile_features(metal_kernel_ops PUBLIC cxx_std_20)
 
 target_include_directories(metal_kernel_ops PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/headers"
+    "${CMAKE_CURRENT_SOURCE_DIR}/headers" "${PROJECT_SOURCE_DIR}/include"
 )

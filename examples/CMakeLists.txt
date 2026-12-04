@@ -14,12 +14,20 @@ target_compile_definitions(hello_metal PRIVATE
 )
 
 
-add_executable(cholesky cholesky.cpp)
+add_executable(cholesky cholesky_benchmark.cpp)
 target_compile_features(cholesky PRIVATE cxx_std_20)
 target_link_libraries(cholesky PRIVATE metal_cpp_runtime
 metal_kernel_ops backend)
 # link the metallib path to the hello_world target
 add_dependencies(cholesky metal_kernels)
 target_compile_definitions(cholesky PRIVATE
+    METALLIB_PATH="${METALLIB_PATH}"
+)
+
+add_executable(ols ols_benchmark.cpp)
+target_compile_features(ols PRIVATE cxx_std_20)
+target_link_libraries(ols PRIVATE metal_kernel_ops)
+add_dependencies(ols metal_kernels)
+target_compile_definitions(ols PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
