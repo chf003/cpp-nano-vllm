@@ -1,11 +1,14 @@
 #pragma once
 #include "attention.hpp"
+#include "compute/backend.hpp"
+#include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
 #include "compute/tensor.hpp"
 #include "gather.hpp"
 #include "gemm.hpp"
 #include "matrix_ops.hpp"
 #include "model/model_impls/layers.hpp"
+#include "model/model_spec.hpp"
 #include "model/model_types.hpp"
 #include "norm.hpp"
 #include "rope.hpp"
@@ -26,7 +29,7 @@ struct Qwen3DecoderBlockWeight {
     // compute::Tensor weight_rope;
     compute::Tensor weight_rms_qk;
     compute::Tensor weight_out;
-    float rms_epsilon_qk = 1e-6;
+    f32 rms_epsilon_qk = 1e-6;
     compute::Tensor weight_up;
     compute::Tensor weight_down;
 };
@@ -38,6 +41,7 @@ struct Qwen3ModelWeight {
     std::vector<Qwen3DecoderBlockWeight> decoder_block_weights;
     // final rms norm
     compute::Tensor weight_final_rms_norm;
+    f32 rms_epsilon_final_rms_norm;
     // linear output
     compute::Tensor weight_output;
 };
@@ -77,11 +81,13 @@ struct Qwen3Pipelines final : compute::MetalPipelines {
     Qwen3Pipelines &operator=(Qwen3Pipelines &&) = delete;
 };
 
-class Qwen3Model : ModelInterface {
+class Qwen3Model : public ModelInterface {
   public:
-    Qwen3Model(Qwen3ModelWeight weights, u32 vocab_size = 151936,
-               u32 embedding_dim = 1024, u32 head_dim = 128, u32 hq = 16,
-               u32 hkv = 8, u32 mlp_hidden_dim = 3072,
+    Qwen3Model(ModelSpec spec, compute::Backend &backend, u32 tokens_per_block,
+               u32 max_blocks, Qwen3ModelWeight weights,
+               u32 vocab_size = 151936, u32 embedding_dim = 1024,
+               u32 head_dim = 128, u32 hq = 16, u32 hkv = 8,
+               u32 mlp_hidden_dim = 3072, u32 num_layers = 28,
                u32 rope_theta = 1000000);
 
     ModelOutput forward(const ModelInput &input, compute::Session &session,
@@ -101,6 +107,9 @@ class Qwen3Model : ModelInterface {
     u32 head_dim;
     u32 hq, hkv;
     u32 mlp_hidden_dim;
+    u32 num_layers;
+    u32 tokens_per_block;
+    u32 max_blocks;
 };
 
 } // namespace model

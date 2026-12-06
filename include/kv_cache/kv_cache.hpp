@@ -67,7 +67,7 @@ class KVCacheManager {
         return _spec.bytes_total(_storage.num_blocks());
     }
     size_t max_cache_tokens() const {
-        return num_total_blocks() * _spec.tokens_per_block;
+        return (num_total_blocks() - 1) * _spec.tokens_per_block;
     }
 
   private:

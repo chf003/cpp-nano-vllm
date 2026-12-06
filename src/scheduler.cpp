@@ -264,11 +264,11 @@ SchedulerOutput Scheduler::schedule() {
 }
 
 void Scheduler::update_from_model_output(
-    const model::ModelOutput &model_output,
+    const model::SamplerOutput &sample_output,
     const SchedulerOutput &scheduler_output) {
     // suppose 1 sampled token per request
     if (scheduler_output.scheduled_requests.size() !=
-        model_output.sampled_tokens.size()) {
+        sample_output.sampled_tokens.size()) {
         throw std::runtime_error(
             "Sampled tokens size not match scheduled target tokens");
     }
@@ -285,7 +285,7 @@ void Scheduler::update_from_model_output(
         if (request.num_computed_tokens == request.token_ids.size()) {
             // update tokens for decode request
             // suppose only 1 sampled tokens for each request
-            kv_cache::TokenID token_id = model_output.sampled_tokens[index];
+            kv_cache::TokenID token_id = sample_output.sampled_tokens[index];
             request.token_ids.push_back(token_id);
 
             // check if request finished

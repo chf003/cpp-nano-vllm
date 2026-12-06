@@ -130,7 +130,8 @@ class AttentionLayer {
             throw std::invalid_argument("attention dimensions mismatch");
         }
         if (!std::isfinite(rms_epsilon) || rms_epsilon <= 0) {
-            throw std::invalid_argument("RMS epsilon must be finite and positive");
+            throw std::invalid_argument(
+                "RMS epsilon must be finite and positive");
         }
         const u64 weight_qkv_dim0 = u64(hq) * D + u64(hkv) * 2 * D;
         if (this->weight_qkv.ndim() != 2 ||
@@ -163,11 +164,12 @@ class AttentionLayer {
         }
     }
 
-    compute::Tensor
-    forward(compute::Session &session, compute::Tensor &input,
-            compute::Tensor &layer_cache, compute::Tensor &slot_mapping,
-            compute::Tensor &positions, compute::Tensor &block_table,
-            compute::Tensor &token_to_request);
+    compute::Tensor forward(compute::Session &session, compute::Tensor &input,
+                            compute::Tensor &layer_cache,
+                            compute::Tensor &slot_mapping,
+                            compute::Tensor &positions,
+                            compute::Tensor &block_table,
+                            compute::Tensor &token_to_request);
 
   private:
     // weight loader should be responsible to pack q,k,v weights
@@ -232,20 +234,21 @@ class DecoderBlock {
                  compute::Tensor weight_qkv, compute::Tensor weight_rope,
                  compute::Tensor weight_rms_qk, compute::Tensor weight_out,
                  float rms_epsilon_qk, compute::Tensor weight_up,
-                 compute::Tensor weight_down, u32 hidden, u32 input_dim,
+                 compute::Tensor weight_down, u32 mlp_hidden, u32 input_dim,
                  u32 D, u32 B, u32 hq, u32 hkv, u32 max_blocks)
         : norm1(std::move(weight_norm_1), epsilon_1, input_dim),
           attention_layer(std::move(weight_qkv), std::move(weight_rope),
                           std::move(weight_rms_qk), std::move(weight_out),
                           rms_epsilon_qk, D, B, input_dim, hq, hkv, max_blocks),
           norm2(std::move(weight_norm_2), epsilon_2, input_dim),
-          mlp_layer(std::move(weight_up), std::move(weight_down), hidden,
+          mlp_layer(std::move(weight_up), std::move(weight_down), mlp_hidden,
                     input_dim) {}
-    compute::Tensor
-    forward(compute::Session &session, compute::Tensor &input,
-            compute::Tensor layer_cache, compute::Tensor &slot_mapping,
-            compute::Tensor &positions, compute::Tensor &block_table,
-            compute::Tensor &token_to_request);
+    compute::Tensor forward(compute::Session &session, compute::Tensor &input,
+                            compute::Tensor layer_cache,
+                            compute::Tensor &slot_mapping,
+                            compute::Tensor &positions,
+                            compute::Tensor &block_table,
+                            compute::Tensor &token_to_request);
 
   private:
     RMSNormLayer norm1;

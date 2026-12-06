@@ -29,55 +29,48 @@ ModelInput ModelRunner::prepare_inputs(
     const scheduler::SchedulerOutput &scheduler_output) {
 
     // flatten tokens into 1 dim
-    std::vector<uint32_t> input_token_ids(
-        scheduler_output.total_scheduled_tokens);
-    std::vector<uint64_t> positions(scheduler_output.total_scheduled_tokens);
-    std::vector<uint64_t> query_start_loc(
+    std::vector<u32> input_token_ids(scheduler_output.total_scheduled_tokens);
+    std::vector<u32> positions(scheduler_output.total_scheduled_tokens);
+    std::vector<u32> query_start_loc(
         scheduler_output.scheduled_requests.size() + 1);
-    std::vector<uint64_t> slot_mapping(scheduler_output.total_scheduled_tokens);
-    std::vector<std::vector<std::optional<kv_cache::BlockID>>>
-        request_block_table(scheduler_output.scheduled_requests.size());
+    std::vector<u32> slot_mapping(scheduler_output.total_scheduled_tokens);
+    std::vector<kv_cache::BlockID> request_block_table(
+        scheduler_output.scheduled_requests.size() * max_blocks_per_request(),
+        kv_cache::PADDING_BLOCK_ID);
 
     query_start_loc.back() = scheduler_output.total_scheduled_tokens;
 
     const kv_cache::KVCacheSpec &kv_cache_spec = _kv_cache_storage.spec();
 
     // iterate through scheduled requests
-    size_t tokens_acc = 0;
+    u32 tokens_acc = 0;
     for (size_t i = 0; i < scheduler_output.scheduled_requests.size(); i++) {
 
         const scheduler::ScheduledRequest &scheduled_request =
             scheduler_output.scheduled_requests[i];
 
-        query_start_loc[i] = uint64_t{tokens_acc};
-        // initialize fixed size request block table with padding
-        std::vector<std::optional<kv_cache::BlockID>> padded_request_blocks =
-            std::vector<std::optional<kv_cache::BlockID>>(
-                max_blocks_per_request(), std::nullopt);
-        // copy from request block id vector
+        query_start_loc[i] = u32{tokens_acc};
 
+        // copy from request block id vector
         std::copy(scheduled_request.block_ids.begin(),
                   scheduled_request.block_ids.end(),
-                  padded_request_blocks.begin());
-        // append to block table
-        request_block_table[i] = std::move(padded_request_blocks);
+                  request_block_table.begin() + max_blocks_per_request() * i);
 
-        for (size_t token_index = 0;
+        for (u32 token_index = 0;
              token_index < scheduled_request.scheduled_token_ids.size();
              token_index += 1) {
-            size_t token_position =
+            u32 token_position =
                 scheduled_request.scheduled_start_position + token_index;
-            positions[tokens_acc + token_index] = uint64_t{token_position};
+            positions[tokens_acc + token_index] = u32{token_position};
             input_token_ids[tokens_acc + token_index] =
-                uint32_t{scheduled_request.scheduled_token_ids[token_index]};
+                u32{scheduled_request.scheduled_token_ids[token_index]};
 
-            size_t block_index =
+            u32 block_index =
                 scheduled_request
                     .block_ids[token_position / kv_cache_spec.tokens_per_block];
-            size_t physical_slot =
-                block_index * kv_cache_spec.tokens_per_block +
-                token_position % kv_cache_spec.tokens_per_block;
-            slot_mapping[tokens_acc + token_index] = uint64_t{physical_slot};
+            u32 physical_slot = block_index * kv_cache_spec.tokens_per_block +
+                                token_position % kv_cache_spec.tokens_per_block;
+            slot_mapping[tokens_acc + token_index] = u32{physical_slot};
         }
         tokens_acc += scheduled_request.scheduled_token_ids.size();
     }
@@ -104,7 +97,7 @@ ModelRunner::execute(const scheduler::SchedulerOutput &scheduler_output) {
     // if scheduled requests empty, return empty output
     if (scheduler_output.scheduled_requests.empty() ||
         scheduler_output.total_scheduled_tokens == 0) {
-        return ModelOutput{};
+        return ModelOutput{std::nullopt};
     }
 
     // prepare model inputs
@@ -117,6 +110,10 @@ ModelRunner::execute(const scheduler::SchedulerOutput &scheduler_output) {
     // safe empty synchronize
     session->synchronize();
     return model_output;
+}
+
+SamplerOutput ModelRunner::sample(Sampler &sampler, ModelOutput &model_output) {
+    throw std::runtime_error("Unimplemented");
 }
 
 void ModelRunner::validate_scheduler_output(
@@ -148,7 +145,8 @@ void ModelRunner::validate_scheduler_output(
 
         // check block id in range
         for (const kv_cache::BlockID &block_id : scheduled_request.block_ids) {
-            if (block_id >= _kv_cache_storage.num_blocks()) {
+            if (block_id >= _kv_cache_storage.num_blocks() ||
+                block_id == kv_cache::PADDING_BLOCK_ID) {
                 throw std::out_of_range("Block ID out of range");
             }
         }

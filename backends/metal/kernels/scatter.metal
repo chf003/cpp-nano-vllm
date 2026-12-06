@@ -16,7 +16,7 @@ using namespace metal;
 kernel void
 write_kv_cache(device const float *keys [[buffer(0)]],
                device const float *values [[buffer(1)]],
-               device const ulong *slot_mapping [[buffer(2)]],
+               device const uint *slot_mapping [[buffer(2)]],
                device float *layer_cache [[buffer(3)]],
                constant uint &T [[buffer(4)]], constant uint &H [[buffer(5)]],
                constant uint &D [[buffer(6)]], constant uint &B [[buffer(7)]],

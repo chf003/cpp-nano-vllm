@@ -111,7 +111,8 @@ class KVCacheManagerTest : public ::testing::Test {
   protected:
     compute::CPUBackend backend{compute::BackendSpec{}};
     kv_cache::KVCacheSpec spec{2, 4, 3, 8, compute::DType::Float32};
-    kv_cache::KVCacheManager manager{spec, backend, 5};
+    // Five usable blocks plus the reserved padding block.
+    kv_cache::KVCacheManager manager{spec, backend, 6};
 
     std::vector<kv_cache::BlockID>
     block_ids(const scheduler::Request &request) const {
@@ -137,13 +138,15 @@ TEST_F(KVCacheManagerTest, Initialization) {
     EXPECT_EQ(actual_spec.num_kv_heads, 3);
     EXPECT_EQ(actual_spec.head_dim, 8);
     EXPECT_EQ(actual_spec.dtype, compute::DType::Float32);
-    EXPECT_EQ(manager.num_total_blocks(), 5);
-    EXPECT_EQ(manager.storage().num_blocks(), 5);
+    EXPECT_EQ(manager.num_total_blocks(), 6);
+    EXPECT_EQ(manager.storage().num_blocks(), 6);
+    EXPECT_EQ(manager.max_cache_tokens(), 20);
 }
 
 TEST_F(KVCacheManagerTest, AllocatedBytes) {
-    // 2 layers * 5 blocks * 2 (K/V) * 4 tokens * 3 heads * 8 dims * 4 bytes.
-    EXPECT_EQ(manager.allocated_bytes(), 7680);
+    // Includes padding: 2 layers * 6 blocks * 2 (K/V) * 4 tokens * 3 heads *
+    // 8 dims * 4 bytes.
+    EXPECT_EQ(manager.allocated_bytes(), 9216);
 
     size_t storage_bytes = 0;
     for (size_t layer_id = 0; layer_id < spec.num_layers; ++layer_id) {
@@ -152,7 +155,7 @@ TEST_F(KVCacheManagerTest, AllocatedBytes) {
     EXPECT_EQ(manager.allocated_bytes(), storage_bytes);
 }
 
-TEST_F(KVCacheManagerTest, InitiallyAllBlocksAreFree) {
+TEST_F(KVCacheManagerTest, InitiallyOnlyUsableBlocksAreFree) {
     EXPECT_EQ(manager.num_free_blocks(), 5);
 }
 
@@ -166,10 +169,12 @@ TEST_F(KVCacheManagerTest, ReserveAllocatesWholeBlocks) {
     const auto ids = block_ids(request);
     ASSERT_EQ(ids.size(), 2);
     EXPECT_NE(ids[0], ids[1]);
+    EXPECT_GT(ids[0], kv_cache::PADDING_BLOCK_ID);
+    EXPECT_GT(ids[1], kv_cache::PADDING_BLOCK_ID);
     EXPECT_LT(ids[0], manager.num_total_blocks());
     EXPECT_LT(ids[1], manager.num_total_blocks());
     EXPECT_EQ(manager.num_free_blocks(), 3);
-    EXPECT_EQ(manager.allocated_bytes(), 7680);
+    EXPECT_EQ(manager.allocated_bytes(), 9216);
 }
 
 TEST_F(KVCacheManagerTest, ReserveRoundsUpPartialBlocks) {

@@ -32,7 +32,7 @@ class Scheduler {
     Scheduler(kv_cache::KVCacheManager &kv_cache_manager, SchedulerSpec spec);
     bool add_request(Request request);
     SchedulerOutput schedule();
-    void update_from_model_output(const model::ModelOutput &model_output,
+    void update_from_model_output(const model::SamplerOutput &sample_output,
                                   const SchedulerOutput &scheduler_output);
 
   private:

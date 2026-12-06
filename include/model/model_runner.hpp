@@ -21,6 +21,7 @@ class ModelRunner {
                 kv_cache::KVCacheStorage &kv_cache_manager,
                 model::ModelSpec model_spec);
     ModelOutput execute(const scheduler::SchedulerOutput &scheduler_output);
+    SamplerOutput sample(Sampler &sampler, ModelOutput &model_output);
 
   private:
     kv_cache::KVCacheStorage &_kv_cache_storage;

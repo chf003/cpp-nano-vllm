@@ -59,8 +59,9 @@ KVCacheManager::KVCacheManager(KVCacheSpec spec, compute::Backend &backend,
                                size_t num_blocks)
     : _storage(KVCacheStorage(spec, backend, num_blocks)), _spec(spec) {
 
-    auto r = std::ranges::views::iota(size_t{0}, num_blocks);
-    // initial free blocks: [0, n-1]
+    auto r = std::ranges::views::iota(size_t{1}, num_blocks);
+    // initial free blocks: [1, n-1]
+    // blockID 0 is reserved for padding
     _free_blocks = std::deque<BlockID>(r.begin(), r.end());
     _requests =
         std::unordered_map<scheduler::RequestID, std::vector<BlockID>>();

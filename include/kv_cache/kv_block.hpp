@@ -1,14 +1,16 @@
 #pragma once
 
+#include "compute/dtype.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 namespace kv_cache {
 // token id 32 bit unsigned integer
-using TokenID = uint32_t;
+using TokenID = u32;
 // physical block id
-using BlockID = size_t;
+using BlockID = u32;
+const u32 PADDING_BLOCK_ID = 0;
 
 struct KVCacheBlock {
     // 1. ref_count = 0; block_hash = null -> initial state, in free list, not

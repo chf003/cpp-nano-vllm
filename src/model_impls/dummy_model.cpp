@@ -4,6 +4,7 @@
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
 #include <cstddef>
+#include <stdexcept>
 #include <vector>
 
 namespace model {
@@ -33,7 +34,8 @@ ModelOutput DummyModel::forward(const ModelInput &model_input,
 
     // TODO sync downloading sampled token_ids from gpu
 
-    return ModelOutput{.sampled_tokens = std::move(sampled_token_ids)};
+    // return ModelOutput{.sampled_tokens = std::move(sampled_token_ids)};
+    throw std::runtime_error("unimplemented");
 }
 
 } // namespace model
