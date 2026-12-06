@@ -22,6 +22,10 @@ struct PendingMetalKernel {
     NS::SharedPtr<MTL::CommandBuffer> cmd;
 };
 
+struct MetalPipelines {
+    virtual ~MetalPipelines() = default;
+};
+
 class MetalBackend : public Backend {
   public:
     MetalBackend(BackendSpec backend_spec);
@@ -30,6 +34,15 @@ class MetalBackend : public Backend {
     std::unique_ptr<Buffer> allocate(size_t byte_size) override;
     std::unique_ptr<Session> create_session() override;
     MTL::ComputePipelineState &get_pipeline(const std::string kernel_name);
+    MetalPipelines &get_preload_pipelines() {
+        if (!_pipelines) {
+            throw std::runtime_error("Preload pipelines not set");
+        }
+        return *_pipelines.get();
+    }
+    void preload_pipelines(std::unique_ptr<MetalPipelines> pipelines) {
+        _pipelines = std::move(pipelines);
+    }
     MemoryInfo memory_info() const override;
 
     MTL::Device &device() const noexcept { return *this->_device.get(); }
@@ -42,6 +55,7 @@ class MetalBackend : public Backend {
     // NS::SharedPtr<MTL::ComputePipelineState> _pipeline;
     std::unordered_map<std::string, NS::SharedPtr<MTL::ComputePipelineState>>
         _pipeline_map;
+    std::unique_ptr<MetalPipelines> _pipelines;
 };
 
 class MetalBuffer : public Buffer {
@@ -148,6 +162,7 @@ class MetalSession : public Session {
     MetalOpContext op_context() {
         return MetalOpContext(_queue, _last_cmd, _pending_kernels);
     }
+    MetalBackend &backend() { return _backend; }
 
   private:
     MetalBackend &_backend;

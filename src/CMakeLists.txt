@@ -29,12 +29,18 @@ target_link_libraries(scheduler_lib PUBLIC kv_cache_lib)
 add_library(model_runner_lib STATIC
     model_runner.cpp
     model_impls/dummy_model.cpp
+    model_impls/qwen3.cpp
+    model_impls/layers.cpp
 )
 target_compile_features(model_runner_lib PUBLIC cxx_std_20)
 target_include_directories(model_runner_lib PUBLIC
     "${PROJECT_SOURCE_DIR}/include"
+    "${PROJECT_SOURCE_DIR}/backends/metal/kernels/headers"
 )
-target_link_libraries(model_runner_lib PUBLIC kv_cache_lib scheduler_lib)
+target_link_libraries(model_runner_lib PUBLIC
+    kv_cache_lib
+    scheduler_lib
+    backend)
 
 
 add_library(yaml_utils STATIC yaml.cpp)
