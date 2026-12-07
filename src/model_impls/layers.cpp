@@ -4,6 +4,7 @@
 #include "compute/dtype.hpp"
 #include "compute/metal_backend.hpp"
 #include "copy_buffer.hpp"
+#include "gather.hpp"
 #include "gemm.hpp"
 #include "model/model_impls/qwen3.hpp"
 #include <Metal/MTLBuffer.hpp>
@@ -355,6 +356,51 @@ compute::Tensor DecoderBlock::forward(compute::Session &session,
                         &out_buffer.data(), 1.0f, 1.0f, T, H);
     ctx.submit("MLP residual");
     return out;
+}
+
+compute::Tensor gather(compute::Session &session, compute::Tensor input,
+                       compute::Tensor target_index) {
+    if (!input.is_continuous() || !target_index.is_continuous() ||
+        input.ndim() != 2 || target_index.ndim() != 1 ||
+        input.dtype() != compute::DType::Float32 ||
+        target_index.dtype() != compute::DType::Uint32) {
+        throw std::invalid_argument("invalid input");
+    }
+    u32 T = input.size(0);
+    u32 H = input.size(1);
+    u32 R = target_index.size(0);
+    if (T == 0 || H == 0 || R == 0 || R > T) {
+        throw std::invalid_argument("invalid input shape");
+    }
+    auto pool = NS::TransferPtr(NS::AutoreleasePool::alloc()->init());
+    auto &metal_session =
+        compute::cast_as_subclass<compute::Session, compute::MetalSession>(
+            session);
+    auto &pipelines =
+        compute::cast_as_subclass<compute::MetalPipelines, Qwen3Pipelines>(
+            metal_session.backend().get_preload_pipelines());
+
+    auto ctx = metal_session.op_context();
+
+    compute::MetalBuffer &input_buffer =
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            input.data());
+    compute::MetalBuffer &target_index_buffer =
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            target_index.data());
+
+    compute::Tensor output = compute::Tensor::empty(
+        metal_session.backend(), {R, H}, compute::DType::Float32);
+    compute::MetalBuffer &output_buffer =
+        compute::cast_as_subclass<compute::Buffer, compute::MetalBuffer>(
+            output.data());
+
+    kernels::embed(ctx, pipelines.embed_pipelines,
+                   {&target_index_buffer.data(), target_index.byte_offset()},
+                   {&input_buffer.data(), input.byte_offset()},
+                   &output_buffer.data(), T, H, R);
+    ctx.submit("gather last token logits");
+    return std::move(output);
 }
 
 } // namespace model

@@ -152,7 +152,7 @@ kernel void vec_reduce_sum(device const float *a [[buffer(0)]],
     }
 }
 
-// arg max
+// vector arg max
 // row length = num_total_token_ids > 50k
 kernel void vec_blocked_argmax(device const float *a [[buffer(0)]],
                                device uint *intermediate [[buffer(1)]],
@@ -234,3 +234,18 @@ vec_reduce_blocked_arg_max(device const float *a [[buffer(0)]],
         output[0] = sidx[0];
     }
 }
+
+// TODO:
+//  matrix arg max by row
+//  input A: [T: vocab_size] -> intermediate: [T: grid_dim_x]
+//  intermediate -> output token_ids: [T]
+kernel void
+matrix_blocked_argmax(device const float *A [[buffer(0)]],
+                      device uint *intermediate [[buffer(1)]],
+                      constant uint &T [[buffer(2)]],
+                      constant uint &M [[buffer(3)]],
+                      uint3 threadIdx [[thread_position_in_threadgroup]],
+                      uint3 blockIdx [[threadgroup_position_in_grid]],
+                      uint3 blockDim [[dispatch_threads_per_threadgroup]],
+                      threadgroup float *sval [[threadgroup(0)]],
+                      threadgroup uint *sidx [[threadgroup(1)]]) {}

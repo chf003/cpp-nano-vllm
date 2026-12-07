@@ -8,6 +8,7 @@
 #include "rope.hpp"
 #include <cstddef>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <vector>
 
@@ -114,11 +115,26 @@ ModelOutput Qwen3Model::forward(const ModelInput &input,
             block_table, token_to_request);
     }
 
+    // post process
+    // only output request last token's logit
+    // reuse gather kernel
+    compute::Tensor last_token_idx = compute::Tensor::empty(
+        _backend, {input.query_start_loc.size() - 1}, compute::DType::Uint32);
+    std::vector<u32> request_last_token_idx =
+        std::vector<u32>(input.query_start_loc.size() - 1);
+    for (u32 i = 0; i < input.query_start_loc.size() - 1; i++) {
+        request_last_token_idx[i] = input.query_start_loc[i + 1] - 1;
+    }
+    last_token_idx.upload<compute::DType::Uint32>(
+        std::span{request_last_token_idx});
+    embeddings = gather(session, embeddings, last_token_idx);
+
     // final rms norm
+    // [R, H] -> [R, H]
     embeddings = final_norm.forward(session, embeddings);
 
     // output layer
-    // [T, vocab_size]
+    // [R, H] -> [R, vocab_size]
     compute::Tensor out = output_layer.forward(session, embeddings);
     return ModelOutput{std::move(out)};
 }

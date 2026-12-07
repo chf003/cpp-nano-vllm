@@ -31,6 +31,7 @@ add_library(model_runner_lib STATIC
     model_impls/dummy_model.cpp
     model_impls/qwen3.cpp
     model_impls/layers.cpp
+    model_impls/sampler.cpp
 )
 target_compile_features(model_runner_lib PUBLIC cxx_std_20)
 target_include_directories(model_runner_lib PUBLIC

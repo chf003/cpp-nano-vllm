@@ -23,7 +23,8 @@ ModelRunner::ModelRunner(compute::Backend &backend,
                          model::ModelSpec model_spec)
     : _kv_cache_storage(storage), _backend(backend),
       _model_spec(std::move(model_spec)),
-      _model(create_model(_model_spec, _backend)) {}
+      _model(create_model(_model_spec, _backend)),
+      _sampler(create_sampler(_model_spec, _backend)) {}
 
 ModelInput ModelRunner::prepare_inputs(
     const scheduler::SchedulerOutput &scheduler_output) {
@@ -112,8 +113,19 @@ ModelRunner::execute(const scheduler::SchedulerOutput &scheduler_output) {
     return model_output;
 }
 
-SamplerOutput ModelRunner::sample(Sampler &sampler, ModelOutput &model_output) {
-    throw std::runtime_error("Unimplemented");
+SamplerOutput ModelRunner::sample(ModelOutput &model_output) {
+    // create session
+    std::unique_ptr<compute::Session> session = _backend.create_session();
+    compute::Tensor sampled_token_ids =
+        _sampler->sample(*session, model_output);
+
+    session->synchronize();
+    // download to cpu
+    std::vector<kv_cache::TokenID> token_ids =
+        std::vector<kv_cache::TokenID>(sampled_token_ids.size(0));
+
+    sampled_token_ids.download<compute::DType::Uint32>(token_ids);
+    return SamplerOutput{std::move(token_ids)};
 }
 
 void ModelRunner::validate_scheduler_output(
@@ -169,6 +181,11 @@ std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
     } else {
         throw std::invalid_argument("Model not supported");
     }
+}
+
+std::unique_ptr<Sampler> create_sampler(const model::ModelSpec &model_spec,
+                                        compute::Backend &backend) {
+    throw std::runtime_error("Unimplemented");
 }
 
 } // namespace model

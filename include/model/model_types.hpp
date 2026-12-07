@@ -56,6 +56,11 @@ class ModelInterface {
     compute::Backend &_backend;
 };
 
-class Sampler {};
+class Sampler {
+  public:
+    virtual compute::Tensor sample(compute::Session &session,
+                                   ModelOutput &model_output) = 0;
+    virtual ~Sampler() = default;
+};
 
 } // namespace model

@@ -257,4 +257,9 @@ class DecoderBlock {
     MLPLayer mlp_layer;
 };
 
+// input: [T, H], target_index: [R]
+// output: [R, H], select only request last token's logit
+compute::Tensor gather(compute::Session &session, compute::Tensor input,
+                       compute::Tensor target_index);
+
 } // namespace model

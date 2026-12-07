@@ -1,6 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
+// TODO:rename to gather
 // weights: N*D
 // token_ids: 1*n TokenID
 // Output: n*D
