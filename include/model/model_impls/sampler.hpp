@@ -6,7 +6,8 @@
 namespace model {
 
 class Top1Sampler : public Sampler {
-
+  public:
+    Top1Sampler() {}
     compute::Tensor sample(compute::Session &session,
                            ModelOutput &model_output) override;
 };

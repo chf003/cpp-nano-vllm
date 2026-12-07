@@ -12,8 +12,8 @@
 
 namespace model {
 
-std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
-                                             compute::Backend &backend);
+std::unique_ptr<ModelInterface>
+create_model(const model::ModelSpec &model_spec, compute::Backend &backend);
 
 std::unique_ptr<Sampler> create_sampler(const model::ModelSpec &model_spec,
                                         compute::Backend &backend);

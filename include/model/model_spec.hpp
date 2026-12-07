@@ -10,7 +10,8 @@ namespace YAML {
 class Node;
 }
 
-inline const std::set<std::string> SUPPORTED_MODELS = {"dummy", "qwen/qwen3-0.6b"};
+inline const std::set<std::string> SUPPORTED_MODELS = {"dummy",
+                                                       "qwen/qwen3-0.6b"};
 inline const std::set<std::string> SUPPORTED_SAMPLERS = {"top1"};
 
 namespace model {
@@ -18,6 +19,12 @@ struct ModelSpec {
 
     std::string model_name = "dummy";
     std::string sampler = "top1";
+    std::string model_weight_path = "";
+
+    // parameters set by engine
+    u32 tokens_per_block = 0;
+    u32 max_blocks = 0;
+
     // speculate weight bytes with model name
     size_t model_max_seq_len = 0;
     size_t model_weight_bytes = 0;
@@ -38,11 +45,9 @@ struct ModelSpec {
         if (!SUPPORTED_SAMPLERS.contains(sampler)) {
             throw std::invalid_argument("Unsupported sampler");
         }
-        if (model_max_seq_len == 0) {
-            throw std::invalid_argument("model_max_seq_len must be positive");
-        }
-        if (model_weight_bytes == 0) {
-            throw std::invalid_argument("model_weight_bytes must be positive");
+        if (model_max_seq_len == 0 || model_weight_bytes == 0 ||
+            tokens_per_block == 0 || max_blocks == 0) {
+            throw std::invalid_argument("invalid model spec configs");
         }
     }
 

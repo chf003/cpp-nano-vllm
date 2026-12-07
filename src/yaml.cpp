@@ -132,6 +132,9 @@ ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
     if (node["sampler"]) {
         spec.sampler = to_lower(node["sampler"].as<std::string>());
     }
+    if (node["model_weight_path"]) {
+        spec.model_weight_path = node["model_weight_path"].as<std::string>();
+    }
 
     spec.load_model_config();
     return spec;

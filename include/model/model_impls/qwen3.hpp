@@ -83,8 +83,8 @@ struct Qwen3Pipelines final : compute::MetalPipelines {
 
 class Qwen3Model : public ModelInterface {
   public:
-    Qwen3Model(ModelSpec spec, compute::Backend &backend, u32 tokens_per_block,
-               u32 max_blocks, Qwen3ModelWeight weights);
+    Qwen3Model(ModelSpec spec, compute::Backend &backend,
+               Qwen3ModelWeight weights);
 
     ModelOutput forward(const ModelInput &input, compute::Session &session,
                         kv_cache::KVCacheStorage &cache) override;

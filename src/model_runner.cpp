@@ -5,6 +5,7 @@
 #include "kv_cache/kv_cache.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_impls/dummy_model.hpp"
+#include "model/model_impls/sampler.hpp"
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
 #include "scheduler/scheduler.hpp"
@@ -173,11 +174,14 @@ void ModelRunner::validate_scheduler_output(
     }
 }
 
-std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
-                                             compute::Backend &backend) {
+std::unique_ptr<ModelInterface>
+create_model(const model::ModelSpec &model_spec, compute::Backend &backend) {
     // TODO: add model enum
     if (model_spec.model_name == "dummy") {
         return std::make_unique<DummyModel>(model_spec, backend);
+    } else if (model_spec.model_name == "qwen/qwen3-0.6b") {
+        // TODO: load weights from model_spec.model_weight_path and construct Qwen3.
+        throw std::runtime_error("Qwen3 weight loading is not implemented");
     } else {
         throw std::invalid_argument("Model not supported");
     }
@@ -185,7 +189,11 @@ std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
 
 std::unique_ptr<Sampler> create_sampler(const model::ModelSpec &model_spec,
                                         compute::Backend &backend) {
-    throw std::runtime_error("Unimplemented");
+    if (model_spec.sampler == "top1") {
+        return std::make_unique<Top1Sampler>();
+    } else {
+        throw std::invalid_argument("sampler not supported");
+    }
 }
 
 } // namespace model
