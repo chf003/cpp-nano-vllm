@@ -5,6 +5,8 @@
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_spec.hpp"
 #include "scheduler/scheduler_spec.hpp"
+#include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -125,12 +127,13 @@ ModelSpec ModelSpec::from_yaml(const YAML::Node &node) {
 
     ModelSpec spec{};
     if (node["model_name"]) {
-        spec.model_name = node["model_name"].as<std::string>();
+        spec.model_name = to_lower(node["model_name"].as<std::string>());
     }
-    if (node["model_weight_bytes"]) {
-        spec.model_weight_bytes = positive_size(node, "model_weight_bytes");
+    if (node["sampler"]) {
+        spec.sampler = to_lower(node["sampler"].as<std::string>());
     }
 
+    spec.load_model_config();
     return spec;
 }
 

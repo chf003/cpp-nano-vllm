@@ -61,8 +61,18 @@ class Qwen3Test : public ::testing::Test {
             .weight_output = floats({3, 2}, {1, 0, 0, 1, 1, -1}),
         };
         // B=4, one block per request, vocab=3, H=D=2, one head and one layer.
-        return model::Qwen3Model(model::ModelSpec{}, backend, 4, 1,
-                                 std::move(weights), 3, 2, 2, 1, 1, 1, 1, 10000);
+        model::ModelSpec spec{
+            .model_name = "Qwen/Qwen3-0.6B",
+            .vocab_size = 3,
+            .embedding_dim = 2,
+            .head_dim = 2,
+            .hq = 1,
+            .hkv = 1,
+            .mlp_hidden_dim = 1,
+            .num_layers = 1,
+            .rope_theta = 10000.0f,
+        };
+        return model::Qwen3Model(spec, backend, 4, 1, std::move(weights));
     }
 
     kv_cache::KVCacheStorage make_cache() {

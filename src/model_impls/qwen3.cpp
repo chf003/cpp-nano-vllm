@@ -16,7 +16,7 @@ namespace model {
 
 std::vector<DecoderBlock>
 construct_decoder_layers(Qwen3ModelWeight weights, compute::Backend &backend,
-                         u32 num_layers, u32 rope_theta, u32 embedding_dim,
+                         u32 num_layers, f32 rope_theta, u32 embedding_dim,
                          u32 head_dim, u32 hq, u32 hkv, u32 mlp_hidden_dim,
                          u32 tokens_per_block, u32 max_blocks) {
     if (weights.decoder_block_weights.size() != num_layers) {
@@ -47,26 +47,23 @@ construct_decoder_layers(Qwen3ModelWeight weights, compute::Backend &backend,
     return std::move(decoder_layers);
 }
 
-// TODO: move the dimension configs into spec and derive from model name
 Qwen3Model::Qwen3Model(ModelSpec spec, compute::Backend &backend,
                        u32 tokens_per_block, u32 max_blocks,
-                       Qwen3ModelWeight weights, u32 vocab_size,
-                       u32 embedding_dim, u32 head_dim, u32 hq, u32 hkv,
-                       u32 mlp_hidden_dim, u32 num_layers, u32 rope_theta)
+                       Qwen3ModelWeight weights)
     : ModelInterface(spec, backend),
-      embedding_layer(
-          EmbeddingLayer(weights.weight_embedding, vocab_size, embedding_dim)),
+      embedding_layer(weights.weight_embedding, spec.vocab_size,
+                      spec.embedding_dim),
       decoder_blocks(construct_decoder_layers(
-          weights, backend, num_layers, rope_theta, embedding_dim, head_dim, hq,
-          hkv, mlp_hidden_dim, tokens_per_block, max_blocks)),
-      final_norm(RMSNormLayer(weights.weight_final_rms_norm,
-                              weights.rms_epsilon_final_rms_norm,
-                              embedding_dim)),
-      output_layer(
-          LinearLayer(weights.weight_output, embedding_dim, vocab_size)),
-      vocab_size(vocab_size), embedding_dim(embedding_dim), head_dim(head_dim),
-      hq(hq), hkv(hkv), mlp_hidden_dim(mlp_hidden_dim), max_blocks(max_blocks),
-      tokens_per_block(tokens_per_block), num_layers(num_layers) {}
+          weights, backend, spec.num_layers, spec.rope_theta, spec.embedding_dim,
+          spec.head_dim, spec.hq, spec.hkv, spec.mlp_hidden_dim, tokens_per_block,
+          max_blocks)),
+      final_norm(weights.weight_final_rms_norm,
+                 weights.rms_epsilon_final_rms_norm, spec.embedding_dim),
+      output_layer(weights.weight_output, spec.embedding_dim, spec.vocab_size),
+      vocab_size(spec.vocab_size), embedding_dim(spec.embedding_dim),
+      head_dim(spec.head_dim), hq(spec.hq), hkv(spec.hkv),
+      mlp_hidden_dim(spec.mlp_hidden_dim), num_layers(spec.num_layers),
+      tokens_per_block(tokens_per_block), max_blocks(max_blocks) {}
 
 ModelOutput Qwen3Model::forward(const ModelInput &input,
                                 compute::Session &session,
