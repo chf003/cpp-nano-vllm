@@ -1,16 +1,20 @@
 #include "model/model_runner.hpp"
 #include "compute/backend.hpp"
 #include "compute/dtype.hpp"
+#include "compute/metal_backend.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_impls/dummy_model.hpp"
+#include "model/model_impls/qwen3.hpp"
 #include "model/model_impls/sampler.hpp"
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
+#include "model/safe_tensor.hpp"
 #include "scheduler/scheduler.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -174,14 +178,32 @@ void ModelRunner::validate_scheduler_output(
     }
 }
 
-std::unique_ptr<ModelInterface>
-create_model(const model::ModelSpec &model_spec, compute::Backend &backend) {
+std::unique_ptr<ModelInterface> create_model(const model::ModelSpec &model_spec,
+                                             compute::Backend &backend) {
     // TODO: add model enum
     if (model_spec.model_name == "dummy") {
         return std::make_unique<DummyModel>(model_spec, backend);
     } else if (model_spec.model_name == "qwen/qwen3-0.6b") {
-        // TODO: load weights from model_spec.model_weight_path and construct Qwen3.
-        throw std::runtime_error("Qwen3 weight loading is not implemented");
+        if (model_spec.model_weight_path == "") {
+            // TODO: download from hugging face
+            throw std::runtime_error("Model weight file not exist");
+        }
+        // load weight from file
+        std::filesystem::path weight_path(model_spec.model_weight_path);
+        SafeTensorReader loader = SafeTensorReader(weight_path);
+
+        // parse weights into tensors
+        Qwen3ModelWeight model_weight =
+            Qwen3ModelWeight::load_from_weight(loader, backend, model_spec);
+
+        // preload pipelines
+        compute::MetalBackend &metal_backend =
+            compute::cast_as_subclass<compute::Backend, compute::MetalBackend>(
+                backend);
+        Qwen3Model::load_pipelines(metal_backend);
+
+        return std::make_unique<Qwen3Model>(model_spec, backend,
+                                            std::move(model_weight));
     } else {
         throw std::invalid_argument("Model not supported");
     }

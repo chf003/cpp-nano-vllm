@@ -10,11 +10,14 @@
 #include "model/model_impls/layers.hpp"
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
+#include "model/safe_tensor.hpp"
 #include "norm.hpp"
 #include "rope.hpp"
 #include "scatter.hpp"
 #include "swiglu.hpp"
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace model {
@@ -41,9 +44,88 @@ struct Qwen3ModelWeight {
     std::vector<Qwen3DecoderBlockWeight> decoder_block_weights;
     // final rms norm
     compute::Tensor weight_final_rms_norm;
-    f32 rms_epsilon_final_rms_norm;
+    f32 rms_epsilon_final_rms_norm = 1e-6;
     // linear output
     compute::Tensor weight_output;
+
+    static Qwen3ModelWeight load_from_weight(SafeTensorReader &loader,
+                                             compute::Backend &backend,
+                                             const ModelSpec &spec) {
+        // Tensor views share storage, so this also fills slices of packed
+        // weights.
+        auto load_into = [&](const std::string &name, compute::Tensor tensor) {
+            if (loader.metadata(name).shape != tensor.shape()) {
+                throw std::invalid_argument("Weight shape mismatch: " + name);
+            }
+            auto values = loader.read_tensor_f32(name);
+            tensor.upload<compute::DType::Float32>(values);
+        };
+        auto load_tensor = [&](const std::string &name) {
+            auto tensor = compute::Tensor::empty(
+                backend, loader.metadata(name).shape, compute::DType::Float32);
+            load_into(name, tensor);
+            return tensor;
+        };
+
+        auto embedding = load_tensor("model.embed_tokens.weight");
+        auto output = embedding;
+
+        const size_t q_dim = size_t{spec.hq} * spec.head_dim;
+        const size_t kv_dim = size_t{spec.hkv} * spec.head_dim;
+        std::vector<Qwen3DecoderBlockWeight> layers;
+        layers.reserve(spec.num_layers);
+
+        for (u32 i = 0; i < spec.num_layers; ++i) {
+            const auto prefix = "model.layers." + std::to_string(i) + ".";
+
+            // Pack Q, K, V along the output dimension.
+            auto qkv = compute::Tensor::empty(
+                backend, {q_dim + 2 * kv_dim, spec.embedding_dim},
+                compute::DType::Float32);
+            load_into(prefix + "self_attn.q_proj.weight",
+                      qkv.narrow(0, 0, q_dim));
+            load_into(prefix + "self_attn.k_proj.weight",
+                      qkv.narrow(0, q_dim, kv_dim));
+            load_into(prefix + "self_attn.v_proj.weight",
+                      qkv.narrow(0, q_dim + kv_dim, kv_dim));
+
+            auto qk_norm = compute::Tensor::empty(backend, {2, spec.head_dim},
+                                                  compute::DType::Float32);
+            load_into(prefix + "self_attn.q_norm.weight", qk_norm.select(0, 0));
+            load_into(prefix + "self_attn.k_norm.weight", qk_norm.select(0, 1));
+
+            // SwiGLU expects the gate projection followed by the up projection.
+            auto up = compute::Tensor::empty(
+                backend, {size_t{2} * spec.mlp_hidden_dim, spec.embedding_dim},
+                compute::DType::Float32);
+            load_into(prefix + "mlp.gate_proj.weight",
+                      up.narrow(0, 0, spec.mlp_hidden_dim));
+            load_into(prefix + "mlp.up_proj.weight",
+                      up.narrow(0, spec.mlp_hidden_dim, spec.mlp_hidden_dim));
+
+            layers.push_back(Qwen3DecoderBlockWeight{
+                .weight_norm_1 = load_tensor(prefix + "input_layernorm.weight"),
+                .epsilon_1 = 1e-6,
+                .weight_norm_2 =
+                    load_tensor(prefix + "post_attention_layernorm.weight"),
+                .epsilon_2 = 1e-6,
+                .weight_qkv = std::move(qkv),
+                .weight_rms_qk = std::move(qk_norm),
+                .weight_out = load_tensor(prefix + "self_attn.o_proj.weight"),
+                .rms_epsilon_qk = 1e-6,
+                .weight_up = std::move(up),
+                .weight_down = load_tensor(prefix + "mlp.down_proj.weight"),
+            });
+        }
+
+        return Qwen3ModelWeight{
+            .weight_embedding = std::move(embedding),
+            .decoder_block_weights = std::move(layers),
+            .weight_final_rms_norm = load_tensor("model.norm.weight"),
+            .rms_epsilon_final_rms_norm = 1e-6f,
+            .weight_output = std::move(output),
+        };
+    }
 };
 
 struct Qwen3Pipelines final : compute::MetalPipelines {

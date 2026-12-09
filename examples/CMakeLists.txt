@@ -31,3 +31,10 @@ add_dependencies(ols metal_kernels)
 target_compile_definitions(ols PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
+
+add_executable(qwen3 qwen3.cpp)
+target_compile_features(qwen3 PRIVATE cxx_std_20)
+target_link_libraries(qwen3 PRIVATE model_runner_lib)
+target_compile_definitions(qwen3 PRIVATE
+    METALLIB_PATH="${METALLIB_PATH}"
+)

@@ -32,6 +32,7 @@ add_library(model_runner_lib STATIC
     model_impls/qwen3.cpp
     model_impls/layers.cpp
     model_impls/sampler.cpp
+    safe_tensor.cpp
 )
 target_compile_features(model_runner_lib PUBLIC cxx_std_20)
 target_include_directories(model_runner_lib PUBLIC
@@ -41,7 +42,9 @@ target_include_directories(model_runner_lib PUBLIC
 target_link_libraries(model_runner_lib PUBLIC
     kv_cache_lib
     scheduler_lib
-    backend)
+    backend
+    nlohmann_json::nlohmann_json
+)
 
 
 add_library(yaml_utils STATIC yaml.cpp)
