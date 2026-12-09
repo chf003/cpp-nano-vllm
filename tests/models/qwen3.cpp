@@ -7,15 +7,43 @@
 #include "kv_cache/kv_cache_spec.hpp"
 #include "model/model_spec.hpp"
 #include "model/model_types.hpp"
+#include "model/tokenizer.hpp"
 #include "gtest/gtest.h"
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
 namespace {
+
+TEST(Qwen3TokenizerTest, EncodesAndDecodesSpecialTokens) {
+    if (!std::filesystem::is_regular_file(QWEN3_TOKENIZER_PATH)) {
+        GTEST_SKIP() << "Tokenizer file not found: " << QWEN3_TOKENIZER_PATH;
+    }
+
+    const model::HFTokenizer tokenizer{QWEN3_TOKENIZER_PATH};
+    const std::pair<const char *, std::uint32_t> special_tokens[] = {
+        {"<|endoftext|>", 151643},
+        {"<|im_start|>", 151644},
+        {"<|im_end|>", 151645}, // EOS in the Qwen3 model config.
+    };
+
+    for (const auto &[text, expected_id] : special_tokens) {
+        SCOPED_TRACE(text);
+        const std::vector<kv_cache::TokenID> ids =
+            tokenizer.encode(text, false);
+        ASSERT_EQ(ids.size(), 1u);
+        EXPECT_EQ(ids[0], expected_id);
+        EXPECT_LT(expected_id, tokenizer.vocab_size());
+
+        EXPECT_EQ(tokenizer.decode(ids, false), text);
+        EXPECT_TRUE(tokenizer.decode(ids, true).empty());
+    }
+}
 
 class Qwen3Test : public ::testing::Test {
   protected:

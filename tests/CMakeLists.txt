@@ -64,7 +64,8 @@ add_executable(test_qwen3 models/qwen3.cpp)
 target_link_libraries(test_qwen3 PRIVATE
     GTest::gtest_main model_runner_lib)
 target_compile_definitions(test_qwen3 PRIVATE
-    METALLIB_PATH="${METALLIB_PATH}")
+    METALLIB_PATH="${METALLIB_PATH}"
+    QWEN3_TOKENIZER_PATH="${PROJECT_SOURCE_DIR}/.cache/weights/qwen3-0.6b/tokenizer.json")
 
 
 add_executable(test_yaml engine/test_yaml.cpp)

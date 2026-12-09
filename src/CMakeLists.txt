@@ -33,6 +33,7 @@ add_library(model_runner_lib STATIC
     model_impls/layers.cpp
     model_impls/sampler.cpp
     safe_tensor.cpp
+    tokenizer.cpp
 )
 target_compile_features(model_runner_lib PUBLIC cxx_std_20)
 target_include_directories(model_runner_lib PUBLIC
@@ -44,6 +45,7 @@ target_link_libraries(model_runner_lib PUBLIC
     scheduler_lib
     backend
     nlohmann_json::nlohmann_json
+    hf_tokenizer
 )
 
 

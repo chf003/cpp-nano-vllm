@@ -24,6 +24,38 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+# add rust bindings
+find_program(CARGO_EXECUTABLE NAMES cargo)
+if(NOT CARGO_EXECUTABLE)
+    message(FATAL_ERROR "Cargo is required for tokenizer_bridge")
+endif()
+set(TOKENIZER_CRATE_DIR "${PROJECT_SOURCE_DIR}/rust/tokenizer_bridge")
+set(TOKENIZER_TARGET_DIR "${PROJECT_BINARY_DIR}/cargo")
+set(TOKENIZER_ARCHIVE
+    "${TOKENIZER_TARGET_DIR}/release/libtokenizer_bridge.a")
+set(TOKENIZER_HEADERS "${TOKENIZER_TARGET_DIR}/cxxbridge")
+# Imported include directories must exist during CMake configuration.
+file(MAKE_DIRECTORY "${TOKENIZER_HEADERS}")
+add_custom_target(tokenizer_bridge_build
+    COMMAND "${CARGO_EXECUTABLE}" build
+        --release
+        --locked
+        --manifest-path "${TOKENIZER_CRATE_DIR}/Cargo.toml"
+        --target-dir "${TOKENIZER_TARGET_DIR}"
+    BYPRODUCTS "${TOKENIZER_ARCHIVE}"
+    WORKING_DIRECTORY "${TOKENIZER_CRATE_DIR}"
+    COMMENT "Building Rust tokenizer bridge"
+    VERBATIM
+    USES_TERMINAL
+)
+add_library(hf_tokenizer STATIC IMPORTED GLOBAL)
+set_target_properties(hf_tokenizer PROPERTIES
+    IMPORTED_LOCATION "${TOKENIZER_ARCHIVE}"
+    INTERFACE_INCLUDE_DIRECTORIES "${TOKENIZER_HEADERS}"
+)
+add_dependencies(hf_tokenizer tokenizer_bridge_build)
+# Required by your current Rust static library on macOS.
+target_link_libraries(hf_tokenizer INTERFACE iconv)
 
 
 # --- Add Subdirectories ---
