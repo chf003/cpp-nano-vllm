@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +44,19 @@ TEST(Qwen3TokenizerTest, EncodesAndDecodesSpecialTokens) {
         EXPECT_EQ(tokenizer.decode(ids, false), text);
         EXPECT_TRUE(tokenizer.decode(ids, true).empty());
     }
+
+    const model::ChatMessage chat[] = {{"user", "Hello"}};
+    std::span<const model::ChatMessage> messages{chat};
+    const std::string user_prompt = "<|im_start|>user\nHello<|im_end|>\n";
+    const std::string assistant_prompt =
+        user_prompt + "<|im_start|>assistant\n";
+
+    EXPECT_EQ(tokenizer.apply_chat_template(messages, false, true),
+              user_prompt);
+    EXPECT_EQ(tokenizer.apply_chat_template(messages, true, true),
+              assistant_prompt);
+    EXPECT_EQ(tokenizer.apply_chat_template(messages, true, false),
+              assistant_prompt + "<think>\n\n</think>\n\n");
 }
 
 class Qwen3Test : public ::testing::Test {
