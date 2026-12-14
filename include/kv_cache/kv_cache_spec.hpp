@@ -14,11 +14,11 @@ namespace kv_cache {
 
 // necessary configs to derive
 struct KVCacheSpec {
-    size_t num_layers;
-    size_t tokens_per_block;
-    size_t num_kv_heads;
-    size_t head_dim;
-    compute::DType dtype;
+    size_t num_layers = 0;
+    size_t tokens_per_block = 0;
+    size_t num_kv_heads = 0;
+    size_t head_dim = 0;
+    compute::DType dtype = compute::DType::Float32;
 
   public:
     size_t bytes_per_layer_block() const {

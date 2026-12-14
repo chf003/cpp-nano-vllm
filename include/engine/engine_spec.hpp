@@ -5,6 +5,7 @@
 #include "model/model_spec.hpp"
 #include "scheduler/scheduler_spec.hpp"
 #include <cstddef>
+#include <string>
 
 namespace YAML {
 class Node;
@@ -16,6 +17,8 @@ struct EngineSpec {
     // memory related
     // (workspace - model weight - allocated by others) * kv_cache_utilization
     float kv_cache_memory_utilization = 0.8;
+    std::string tokenizer_path = "";
+
     kv_cache::KVCacheSpec kv_cache_spec;
     compute::BackendSpec backend_spec;
     model::ModelSpec model_spec;

@@ -55,3 +55,11 @@ target_include_directories(yaml_utils PUBLIC
         "${PROJECT_SOURCE_DIR}/include"
     )
 target_link_libraries(yaml_utils PUBLIC yaml-cpp::yaml-cpp)
+
+
+add_library(engine STATIC engine.cpp)
+target_compile_features(engine PUBLIC cxx_std_20)
+target_include_directories(engine PUBLIC
+        "${PROJECT_SOURCE_DIR}/include"
+    )
+target_link_libraries(engine PUBLIC yaml_utils model_runner_lib)

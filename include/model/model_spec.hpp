@@ -57,6 +57,7 @@ struct ModelSpec {
             // 32k
             this->model_max_seq_len = 32768;
             // ~2.3GB
+            // TODO: add dtype
             this->model_weight_bytes = 2384199680;
             this->vocab_size = 151936;
             this->embedding_dim = 1024;

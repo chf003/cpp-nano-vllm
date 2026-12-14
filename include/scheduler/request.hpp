@@ -10,6 +10,14 @@ using RequestID = uint32_t;
 
 enum RequestStatus { RUNNING, WAITING, FINISHED, TERMINATED };
 
+enum class FinishReason { EOS, LENGTH, ABORTED };
+
+struct FinishedRequest {
+    RequestID request_id;
+    std::vector<kv_cache::TokenID> generated_token_ids;
+    FinishReason finish_reason;
+};
+
 struct Request {
     RequestID request_id;
     // block tokens can be referenced by
@@ -17,7 +25,6 @@ struct Request {
     // block itself don't contain any token ids
     std::vector<kv_cache::TokenID> token_ids;
 
-    // trace how many tokens already generated
     size_t num_prompt_tokens;
     // how many tokens computed
     size_t num_computed_tokens = 0;

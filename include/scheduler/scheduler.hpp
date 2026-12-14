@@ -7,7 +7,7 @@
 #include "scheduler/scheduler_spec.hpp"
 #include <cstddef>
 #include <deque>
-#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -32,8 +32,10 @@ class Scheduler {
     Scheduler(kv_cache::KVCacheManager &kv_cache_manager, SchedulerSpec spec);
     bool add_request(Request request);
     SchedulerOutput schedule();
-    void update_from_model_output(const model::SamplerOutput &sample_output,
-                                  const SchedulerOutput &scheduler_output);
+    std::vector<FinishedRequest>
+    update_from_model_output(const model::SamplerOutput &sample_output,
+                             const SchedulerOutput &scheduler_output);
+    bool has_unfinished_request() const { return !_requests.empty(); }
 
   private:
     kv_cache::KVCacheManager &_kv_cache_manager;
@@ -45,7 +47,10 @@ class Scheduler {
     ScheduledRequest
     create_scheduled_request(const Request &request,
                              size_t num_scheduled_tokens) const;
-    bool is_request_finished(const Request &request) const;
+    std::optional<FinishReason> check_finish_reason(const Request &request) const;
+    FinishedRequest finish_request(Request &request, FinishReason reason);
+    void cleanup_requests();
+
     Request &get_request_by_id(const RequestID request_id) {
         auto it = _requests.find(request_id);
         if (it == _requests.end()) {
@@ -56,9 +61,6 @@ class Scheduler {
     bool is_request_exists(const RequestID request_id) const {
         return _requests.contains(request_id);
     }
-
-    void cleanup_reqests();
-    void finish_request(Request &request);
 };
 
 } // namespace scheduler

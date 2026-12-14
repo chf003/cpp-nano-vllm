@@ -46,6 +46,9 @@ EngineSpec EngineSpec::from_yaml(const YAML::Node &node) {
     // Optional field with default
     spec.kv_cache_memory_utilization =
         node["kv_cache_memory_utilization"].as<float>(0.8f);
+    if (node["tokenizer_path"]) {
+        spec.tokenizer_path = node["tokenizer_path"].as<std::string>();
+    }
 
     // Required nested sections
     if (!node["kv_cache"] || !node["backend"] || !node["model"]) {
@@ -104,10 +107,7 @@ KVCacheSpec KVCacheSpec::from_yaml(const YAML::Node &node) {
     }
 
     KVCacheSpec spec{};
-    spec.num_layers = positive_size(node, "num_layers");
     spec.tokens_per_block = positive_size(node, "tokens_per_block");
-    spec.num_kv_heads = positive_size(node, "num_kv_heads");
-    spec.head_dim = positive_size(node, "head_dim");
 
     const auto dtype = node["dtype"].as<std::string>();
 

@@ -1,5 +1,4 @@
 #include "scheduler/scheduler.hpp"
-#include "compute/tensor.hpp"
 #include "kv_cache/kv_block.hpp"
 #include "kv_cache/kv_cache.hpp"
 #include "model/model_types.hpp"
@@ -7,7 +6,6 @@
 #include "scheduler/scheduler_spec.hpp"
 #include <algorithm>
 #include <cstddef>
-#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -77,19 +75,35 @@ Scheduler::create_scheduled_request(const Request &request,
     return scheduled_request;
 }
 
-void Scheduler::finish_request(Request &request) {
-    // TODO: return sampled output to client
-    // retrun from prompt tokens onwards
-    return;
+std::optional<FinishReason>
+Scheduler::check_finish_reason(const Request &request) const {
+    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
+        request.token_ids.size() >= _spec.max_seq_len) {
+        return FinishReason::LENGTH;
+    }
+    // TODO: Check EOS and the per-request generation limit.
+    return std::nullopt;
 }
-void Scheduler::cleanup_reqests() {
+
+FinishedRequest Scheduler::finish_request(Request &request,
+                                          FinishReason reason) {
+    // Keep the full token sequence intact until cache_computed_blocks runs.
+    std::vector<kv_cache::TokenID> generated(request.token_ids.begin() +
+                                                 request.num_prompt_tokens,
+                                             request.token_ids.end());
+    request.status = RequestStatus::FINISHED;
+    return FinishedRequest{.request_id = request.request_id,
+                           .generated_token_ids = std::move(generated),
+                           .finish_reason = reason};
+}
+
+void Scheduler::cleanup_requests() {
     // clean up terminated and finished requests in running, waiting queue
     size_t index = 0;
     while (index < _running.size()) {
         Request &request = get_request_by_id(_running.at(index));
         if (request.status == RequestStatus::FINISHED ||
             request.status == RequestStatus::TERMINATED) {
-            finish_request(request);
             // free blocks, remove from queue
             _kv_cache_manager.free_request(request);
             _running.erase(_running.begin() + index);
@@ -113,25 +127,12 @@ void Scheduler::cleanup_reqests() {
         }
     }
 }
-bool Scheduler::is_request_finished(const Request &request) const {
-    // TODO: determine if sampled token is eos token
-    // TODO: add budget condition, check generated tokens limit,
-    // prompt + generated tokens limit to avoid occupying the whole kv cache
-    // or max kv cache limit reached
-    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
-        request.token_ids.size() >= _spec.max_seq_len) {
-        return true;
-    }
-
-    // TODO: return RequestStatus directly
-    return false;
-}
 
 SchedulerOutput Scheduler::schedule() {
     // core logic of scheduler
 
     // ensure terminated and finished request cleanup
-    cleanup_reqests();
+    cleanup_requests();
 
     size_t remaining_token_budget = _spec.max_num_batch_tokens;
     SchedulerOutput scheduler_output =
@@ -263,9 +264,9 @@ SchedulerOutput Scheduler::schedule() {
     return scheduler_output;
 }
 
-void Scheduler::update_from_model_output(
-    const model::SamplerOutput &sample_output,
-    const SchedulerOutput &scheduler_output) {
+std::vector<FinishedRequest>
+Scheduler::update_from_model_output(const model::SamplerOutput &sample_output,
+                                    const SchedulerOutput &scheduler_output) {
     // suppose 1 sampled token per request
     if (scheduler_output.scheduled_requests.size() !=
         sample_output.sampled_tokens.size()) {
@@ -274,6 +275,7 @@ void Scheduler::update_from_model_output(
     }
 
     size_t index = 0;
+    std::vector<FinishedRequest> finished_requests;
     while (index < scheduler_output.scheduled_requests.size()) {
         const ScheduledRequest &scheduled_request =
             scheduler_output.scheduled_requests.at(index);
@@ -290,9 +292,9 @@ void Scheduler::update_from_model_output(
 
             // check if request finished
             // if finished, release request, status -> finished
-            if (is_request_finished(request)) {
+            if (auto reason = check_finish_reason(request)) {
                 // remove from queue and cache later
-                request.status = RequestStatus::FINISHED;
+                finished_requests.push_back(finish_request(request, *reason));
             }
         }
 
@@ -304,8 +306,8 @@ void Scheduler::update_from_model_output(
         index += 1;
     }
 
-    // cleanup terminated and finished requests
-    cleanup_reqests();
+    cleanup_requests();
+    return finished_requests;
 }
 
 } // namespace scheduler
