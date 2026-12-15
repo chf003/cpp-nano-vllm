@@ -27,12 +27,13 @@ hf download Qwen/Qwen3-0.6B model.safetensors tokenizer.json tokenizer_config.js
 
 cmake -S . -B build
 cmake --build build
-./build/src/server examples/config_template.yaml
 ```
 
-Send a chat request from another terminal.
+Launch server and send a chat request.
 
 ```bash
+./build/src/server examples/config_template.yaml
+
 curl http://127.0.0.1:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":32}'
