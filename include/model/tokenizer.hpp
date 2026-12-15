@@ -61,6 +61,8 @@ class HFTokenizer {
 
     std::size_t vocab_size() const { return tokenizer->vocab_size(); }
 
+    kv_cache::TokenID eos_token_id() const { return tokenizer->eos_token_id(); }
+
   private:
     ::rust::Box<hf::HFTokenizer> tokenizer;
 };

@@ -5,6 +5,7 @@ use tokenizers::Tokenizer;
 
 struct HFTokenizer {
     inner: Tokenizer,
+    eos_token_id: u32,
     templates: Environment<'static>,
 }
 
@@ -24,6 +25,14 @@ fn load_tokenizer(model_dir: &str) -> tokenizers::Result<Box<HFTokenizer>> {
     // load tokenizer_config.json
     let tokenizer_config = fs::read_to_string(&model_dir.join("tokenizer_config.json"))?;
     let config: Map<String, JsonValue> = serde_json::from_str(tokenizer_config.as_str())?;
+
+    let eos_token = config
+        .get("eos_token")
+        .and_then(JsonValue::as_str)
+        .ok_or("Missing or invalid eos_token: expected a string")?;
+    let eos_token_id = inner
+        .token_to_id(eos_token)
+        .ok_or("Configured EOS token is missing from the vocabulary")?;
 
     let mut templates = Environment::new();
     // Qwen3's template calls Python string methods such as .strip() and .split().
@@ -52,7 +61,11 @@ fn load_tokenizer(model_dir: &str) -> tokenizers::Result<Box<HFTokenizer>> {
     };
     templates.add_template_owned("chat", source)?;
 
-    Ok(Box::new(HFTokenizer { inner, templates }))
+    Ok(Box::new(HFTokenizer {
+        inner,
+        eos_token_id,
+        templates,
+    }))
 }
 
 fn read_optional_file(path: &Path) -> tokenizers::Result<Option<String>> {
@@ -76,6 +89,10 @@ impl HFTokenizer {
 
     fn vocab_size(&self) -> usize {
         self.inner.get_vocab_size(true)
+    }
+
+    fn eos_token_id(&self) -> u32 {
+        self.eos_token_id
     }
 
     fn apply_chat_template(
@@ -119,6 +136,8 @@ mod ffi {
         fn decode(self: &HFTokenizer, ids: &[u32], skip_special_tokens: bool) -> Result<String>;
 
         fn vocab_size(self: &HFTokenizer) -> usize;
+
+        fn eos_token_id(self: &HFTokenizer) -> u32;
 
         fn apply_chat_template(
             self: &HFTokenizer,

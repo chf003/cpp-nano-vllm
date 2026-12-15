@@ -1,9 +1,11 @@
 #pragma once
 
+#include "kv_cache/kv_block.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -38,13 +40,13 @@ struct SchedulerSpec {
     size_t max_num_running_reqs = 16;
     size_t max_chunked_prefill_tokens = 256;
 
-    // speculate from max model sequence length, and kv cache num blocks
-    // TODO: responsibility of engine before passing in to scheduler
-
     // set at run time
     // max_seq_len = min(model_max_seq_len, num_cache_blocks * tokens_per_block)
     // Cautious, not equal to raw model_max_seq_len
     size_t max_seq_len = 0;
+
+    // eos tokens, used to check if request should finish
+    std::optional<kv_cache::TokenID> eos_token_id;
 
     static SchedulerSpec from_yaml(const YAML::Node &node);
     void validate() {

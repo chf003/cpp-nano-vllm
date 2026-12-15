@@ -77,11 +77,15 @@ Scheduler::create_scheduled_request(const Request &request,
 
 std::optional<FinishReason>
 Scheduler::check_finish_reason(const Request &request) const {
+    if (_spec.eos_token_id &&
+        request.token_ids.size() > request.num_prompt_tokens &&
+        request.token_ids.back() == *_spec.eos_token_id) {
+        return FinishReason::EOS;
+    }
     if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
         request.token_ids.size() >= _spec.max_seq_len) {
         return FinishReason::LENGTH;
     }
-    // TODO: Check EOS and the per-request generation limit.
     return std::nullopt;
 }
 

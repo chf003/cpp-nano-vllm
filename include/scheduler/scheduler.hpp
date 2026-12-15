@@ -31,6 +31,7 @@ class Scheduler {
   public:
     Scheduler(kv_cache::KVCacheManager &kv_cache_manager, SchedulerSpec spec);
     bool add_request(Request request);
+    SchedulerSpec &spec() { return _spec; }
     SchedulerOutput schedule();
     std::vector<FinishedRequest>
     update_from_model_output(const model::SamplerOutput &sample_output,
@@ -47,7 +48,8 @@ class Scheduler {
     ScheduledRequest
     create_scheduled_request(const Request &request,
                              size_t num_scheduled_tokens) const;
-    std::optional<FinishReason> check_finish_reason(const Request &request) const;
+    std::optional<FinishReason>
+    check_finish_reason(const Request &request) const;
     FinishedRequest finish_request(Request &request, FinishReason reason);
     void cleanup_requests();
 

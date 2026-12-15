@@ -105,6 +105,7 @@ LLMEngine::LLMEngine(std::string path) {
     }
     _tokenizer =
         std::make_unique<model::HFTokenizer>(_engine_spec.tokenizer_path);
+    _scheduler->spec().eos_token_id = _tokenizer->eos_token_id();
 }
 
 std::optional<scheduler::RequestID>
