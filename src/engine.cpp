@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -112,12 +113,15 @@ LLMEngine::LLMEngine(std::string path) {
 
 std::optional<scheduler::RequestID>
 LLMEngine::add_request(const InputRequest &input) {
-    if (input.generation_config.max_new_tokens == 0) {
+    if (input.messages.empty() || input.generation_config.max_new_tokens == 0) {
         return std::nullopt;
     }
 
-    std::vector<kv_cache::TokenID> token_ids =
-        _tokenizer->encode(std::string_view{input.prompt});
+    std::span<const model::ChatMessage> messages{input.messages};
+    const auto prompt = _tokenizer->apply_chat_template(
+        messages, /*add_generation_prompt=*/true,
+        input.generation_config.enable_thinking);
+    auto token_ids = _tokenizer->encode(prompt);
     size_t num_prompt_tokens = token_ids.size();
     if (num_prompt_tokens == 0 ||
         num_prompt_tokens >= _engine_spec.scheduler_spec.max_seq_len) {
@@ -125,7 +129,7 @@ LLMEngine::add_request(const InputRequest &input) {
     }
 
     scheduler::Request request =
-        scheduler::Request{.request_id = _id_generator.get_id(input.prompt),
+        scheduler::Request{.request_id = _id_generator.get_id(prompt),
                            .token_ids = std::move(token_ids),
                            .num_prompt_tokens = num_prompt_tokens,
                            .generation_config = input.generation_config};
@@ -163,8 +167,7 @@ LLMEngine::generate(const std::vector<InputRequest> &inputs) {
     for (size_t i = 0; i < inputs.size(); ++i) {
         auto request_id = add_request(inputs[i]);
         if (!request_id) {
-            throw std::invalid_argument(
-                "Invalid prompt length or generation config");
+            throw std::invalid_argument("Invalid input");
         }
         request_indices.emplace(*request_id, i);
     }

@@ -16,7 +16,7 @@
 namespace engine {
 
 struct InputRequest {
-    std::string prompt;
+    std::vector<model::ChatMessage> messages;
     scheduler::GenerationConfig generation_config{};
 };
 

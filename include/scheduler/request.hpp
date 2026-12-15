@@ -12,6 +12,7 @@ using RequestID = uint32_t;
 struct GenerationConfig {
     // An omitted budget inherits the engine's global budget.
     std::optional<size_t> max_new_tokens = std::nullopt;
+    bool enable_thinking = false;
 };
 
 enum RequestStatus { RUNNING, WAITING, FINISHED, TERMINATED };
