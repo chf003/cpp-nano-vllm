@@ -16,7 +16,7 @@
 namespace engine {
 
 struct RequestIDGenerator {
-    scheduler::RequestID get_id(std::string &prompt) { return nxt++; }
+    scheduler::RequestID get_id(const std::string &prompt) { return nxt++; }
 
   private:
     scheduler::RequestID nxt = 0;
@@ -27,7 +27,7 @@ struct RequestIDGenerator {
 class LLMEngine {
   public:
     LLMEngine(std::string config_path);
-    std::optional<scheduler::RequestID> add_request(std::string prompt);
+    std::optional<scheduler::RequestID> add_request(const std::string &prompt);
     std::vector<scheduler::FinishedRequest> step();
     std::vector<std::string> generate(const std::vector<std::string> &prompts);
 

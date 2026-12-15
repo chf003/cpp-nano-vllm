@@ -107,7 +107,8 @@ LLMEngine::LLMEngine(std::string path) {
         std::make_unique<model::HFTokenizer>(_engine_spec.tokenizer_path);
 }
 
-std::optional<scheduler::RequestID> LLMEngine::add_request(std::string prompt) {
+std::optional<scheduler::RequestID>
+LLMEngine::add_request(const std::string &prompt) {
     std::vector<kv_cache::TokenID> token_ids =
         _tokenizer->encode(std::string_view{prompt});
     size_t num_prompt_tokens = token_ids.size();
