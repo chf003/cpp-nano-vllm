@@ -58,6 +58,7 @@ size_t inject_runtime_configs(EngineSpec &spec, compute::Backend &backend) {
         std::min({spec.model_spec.model_max_seq_len,
                   (num_blocks - 1) * spec.kv_cache_spec.tokens_per_block});
     spec.scheduler_spec.max_seq_len = max_sequence_length;
+    spec.scheduler_spec.max_new_tokens = spec.global_max_new_tokens;
 
     // update model spec
     spec.model_spec.tokens_per_block = spec.kv_cache_spec.tokens_per_block;

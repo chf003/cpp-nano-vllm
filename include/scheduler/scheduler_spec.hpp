@@ -40,13 +40,15 @@ struct SchedulerSpec {
     size_t max_num_running_reqs = 16;
     size_t max_chunked_prefill_tokens = 256;
 
-    // set at run time
-    // max_seq_len = min(model_max_seq_len, num_cache_blocks * tokens_per_block)
-    // Cautious, not equal to raw model_max_seq_len
+    // Maximum total tokens (prompt + generated), set by the engine.
+    // min(model_max_seq_len, (num_cache_blocks - 1) * tokens_per_block)
     size_t max_seq_len = 0;
 
     // eos tokens, used to check if request should finish
     std::optional<kv_cache::TokenID> eos_token_id;
+
+    // Set by the engine from global_max_new_tokens.
+    size_t max_new_tokens = 256;
 
     static SchedulerSpec from_yaml(const YAML::Node &node);
     void validate() {
@@ -61,6 +63,9 @@ struct SchedulerSpec {
         }
         if (max_seq_len == 0) {
             throw std::runtime_error("failed to set max model sequence length");
+        }
+        if (max_new_tokens == 0) {
+            throw std::invalid_argument("max_new_tokens must be positive");
         }
     }
 };

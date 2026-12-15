@@ -82,7 +82,10 @@ Scheduler::check_finish_reason(const Request &request) const {
         request.token_ids.back() == *_spec.eos_token_id) {
         return FinishReason::EOS;
     }
-    if (request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
+    const size_t num_generated_tokens =
+        request.token_ids.size() - request.num_prompt_tokens;
+    if (num_generated_tokens >= _spec.max_new_tokens ||
+        request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
         request.token_ids.size() >= _spec.max_seq_len) {
         return FinishReason::LENGTH;
     }

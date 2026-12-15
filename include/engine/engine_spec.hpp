@@ -19,6 +19,9 @@ struct EngineSpec {
     float kv_cache_memory_utilization = 0.8;
     std::string tokenizer_path = "";
 
+    // Maximum generated tokens per request, shared by all requests.
+    size_t global_max_new_tokens = 256;
+
     kv_cache::KVCacheSpec kv_cache_spec;
     compute::BackendSpec backend_spec;
     model::ModelSpec model_spec;
@@ -31,6 +34,9 @@ struct EngineSpec {
               kv_cache_memory_utilization <= 1.0f)) {
             throw std::invalid_argument(
                 "kv_cache_memory_utilization must be in (0, 1]");
+        }
+        if (global_max_new_tokens == 0) {
+            throw std::invalid_argument("global_max_new_tokens must be positive");
         }
 
         // validate child specs

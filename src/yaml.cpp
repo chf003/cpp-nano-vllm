@@ -49,6 +49,9 @@ EngineSpec EngineSpec::from_yaml(const YAML::Node &node) {
     if (node["tokenizer_path"]) {
         spec.tokenizer_path = node["tokenizer_path"].as<std::string>();
     }
+    if (node["global_max_new_tokens"]) {
+        spec.global_max_new_tokens = positive_size(node, "global_max_new_tokens");
+    }
 
     // Required nested sections
     if (!node["kv_cache"] || !node["backend"] || !node["model"]) {
