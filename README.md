@@ -22,7 +22,7 @@ Install Xcode with the Metal toolchain, CMake, Rust with Cargo, and the Hugging 
 Run these commands from the repository root.
 
 ```bash
-hf download Qwen/Qwen3-0.6B model.safetensors tokenizer.json tokenizer_config.json \
+hf download Qwen/Qwen3-0.6B config.json model.safetensors tokenizer.json tokenizer_config.json \
   --local-dir .cache/weights/qwen3-0.6b
 
 cmake -S . -B build
