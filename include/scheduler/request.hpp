@@ -3,10 +3,16 @@
 #include "kv_cache/kv_block.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 namespace scheduler {
 
 using RequestID = uint32_t;
+
+struct GenerationConfig {
+    // An omitted budget inherits the engine's global budget.
+    std::optional<size_t> max_new_tokens = std::nullopt;
+};
 
 enum RequestStatus { RUNNING, WAITING, FINISHED, TERMINATED };
 
@@ -29,6 +35,9 @@ struct Request {
     // how many tokens computed
     size_t num_computed_tokens = 0;
     RequestStatus status = RequestStatus::WAITING;
+
+    // generation config
+    GenerationConfig generation_config{};
 };
 
 } // namespace scheduler

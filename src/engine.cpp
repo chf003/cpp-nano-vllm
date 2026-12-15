@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include <yaml-cpp/yaml.h>
 
@@ -110,20 +111,26 @@ LLMEngine::LLMEngine(std::string path) {
 }
 
 std::optional<scheduler::RequestID>
-LLMEngine::add_request(const std::string &prompt) {
+LLMEngine::add_request(const InputRequest &input) {
+    if (input.generation_config.max_new_tokens == 0) {
+        return std::nullopt;
+    }
+
     std::vector<kv_cache::TokenID> token_ids =
-        _tokenizer->encode(std::string_view{prompt});
+        _tokenizer->encode(std::string_view{input.prompt});
     size_t num_prompt_tokens = token_ids.size();
     if (num_prompt_tokens == 0 ||
         num_prompt_tokens >= _engine_spec.scheduler_spec.max_seq_len) {
         return std::nullopt;
     }
 
-    const auto request_id = _id_generator.get_id(prompt);
     scheduler::Request request =
-        scheduler::Request{.request_id = request_id,
+        scheduler::Request{.request_id = _id_generator.get_id(input.prompt),
                            .token_ids = std::move(token_ids),
-                           .num_prompt_tokens = num_prompt_tokens};
+                           .num_prompt_tokens = num_prompt_tokens,
+                           .generation_config = input.generation_config};
+
+    const auto request_id = request.request_id;
     if (!_scheduler->add_request(std::move(request))) {
         return std::nullopt;
     }
@@ -145,25 +152,26 @@ std::vector<scheduler::FinishedRequest> LLMEngine::step() {
 }
 
 std::vector<std::string>
-LLMEngine::generate(const std::vector<std::string> &prompts) {
+LLMEngine::generate(const std::vector<InputRequest> &inputs) {
     if (_scheduler->has_unfinished_request()) {
         throw std::logic_error("generate requires an idle engine");
     }
 
-    std::vector<std::string> results(prompts.size());
-    std::unordered_map<scheduler::RequestID, size_t> prompt_indices;
+    std::vector<std::string> results(inputs.size());
+    std::unordered_map<scheduler::RequestID, size_t> request_indices;
 
-    for (size_t i = 0; i < prompts.size(); ++i) {
-        auto request_id = add_request(prompts[i]);
+    for (size_t i = 0; i < inputs.size(); ++i) {
+        auto request_id = add_request(inputs[i]);
         if (!request_id) {
-            throw std::invalid_argument("Invalid prompt length");
+            throw std::invalid_argument(
+                "Invalid prompt length or generation config");
         }
-        prompt_indices.emplace(*request_id, i);
+        request_indices.emplace(*request_id, i);
     }
 
     while (_scheduler->has_unfinished_request()) {
         for (const auto &finished : step()) {
-            results.at(prompt_indices.at(finished.request_id)) =
+            results.at(request_indices.at(finished.request_id)) =
                 _tokenizer->decode(finished.generated_token_ids);
         }
     }

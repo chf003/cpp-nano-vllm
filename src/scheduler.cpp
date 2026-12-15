@@ -26,7 +26,8 @@ bool Scheduler::add_request(Request request) {
     if (request.num_prompt_tokens >= _kv_cache_manager.max_cache_tokens() ||
         request.num_prompt_tokens >= _spec.max_seq_len ||
         request.num_prompt_tokens == 0 ||
-        request.num_prompt_tokens != request.token_ids.size()) {
+        request.num_prompt_tokens != request.token_ids.size() ||
+        request.generation_config.max_new_tokens == 0) {
         return false;
     }
 
@@ -84,7 +85,10 @@ Scheduler::check_finish_reason(const Request &request) const {
     }
     const size_t num_generated_tokens =
         request.token_ids.size() - request.num_prompt_tokens;
-    if (num_generated_tokens >= _spec.max_new_tokens ||
+    const size_t max_new_tokens = std::min(
+        request.generation_config.max_new_tokens.value_or(_spec.max_new_tokens),
+        _spec.max_new_tokens);
+    if (num_generated_tokens >= max_new_tokens ||
         request.token_ids.size() >= _kv_cache_manager.max_cache_tokens() ||
         request.token_ids.size() >= _spec.max_seq_len) {
         return FinishReason::LENGTH;

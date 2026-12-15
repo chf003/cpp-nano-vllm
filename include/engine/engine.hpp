@@ -15,6 +15,11 @@
 
 namespace engine {
 
+struct InputRequest {
+    std::string prompt;
+    scheduler::GenerationConfig generation_config{};
+};
+
 struct RequestIDGenerator {
     scheduler::RequestID get_id(const std::string &prompt) { return nxt++; }
 
@@ -23,13 +28,14 @@ struct RequestIDGenerator {
 };
 
 // v1 engine is synchronous
-// input std::vector<Request> and wait for completions
+// input std::vector<InputRequest> and wait for completions
 class LLMEngine {
   public:
     LLMEngine(std::string config_path);
-    std::optional<scheduler::RequestID> add_request(const std::string &prompt);
+
+    std::optional<scheduler::RequestID> add_request(const InputRequest &input);
     std::vector<scheduler::FinishedRequest> step();
-    std::vector<std::string> generate(const std::vector<std::string> &prompts);
+    std::vector<std::string> generate(const std::vector<InputRequest> &inputs);
 
   private:
     std::unique_ptr<compute::Backend> _backend;
