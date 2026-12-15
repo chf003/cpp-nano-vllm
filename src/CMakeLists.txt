@@ -63,3 +63,6 @@ target_include_directories(engine PUBLIC
         "${PROJECT_SOURCE_DIR}/include"
     )
 target_link_libraries(engine PUBLIC yaml_utils model_runner_lib)
+
+add_executable(server server.cpp)
+target_link_libraries(server PRIVATE engine httplib::httplib)

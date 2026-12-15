@@ -1,0 +1,31 @@
+# Run from the repository root with ./build/src/server examples/config_template.yaml
+# Relative paths are resolved from the working directory.
+server:
+  host: 127.0.0.1
+  port: 8000
+
+engine:
+  global_max_new_tokens: 256
+  kv_cache_memory_utilization: 0.5
+
+  backend:
+    kind: metal
+    recommended_working_size_bytes: 4294967296  # 4 GiB including model weights
+    # metallib_path: build/backends/metal/kernels/kernels.metallib
+
+  model:
+    model_name: Qwen/Qwen3-0.6B
+    model_weight_path: .cache/weights/qwen3-0.6b/model.safetensors
+    sampler: top1
+
+  # By default, tokenizer.json and tokenizer_config.json sit beside the weights.
+  # tokenizer_path: .cache/weights/qwen3-0.6b
+
+  kv_cache:
+    tokens_per_block: 16
+    dtype: f32
+
+  scheduler:
+    max_num_batch_tokens: 512
+    max_chunked_prefill_tokens: 256
+    max_num_running_reqs: 10
