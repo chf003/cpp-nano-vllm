@@ -1,7 +1,6 @@
 # cpp-nano-vllm
 
-A simple, mostly handwritten C++20 inference engine for learning how LLMs generate
-text and how vLLM schedules requests. It runs Qwen3-0.6B locally on macOS using Metal.
+A simple, mostly handwritten C++20 inference engine, friendly for beginners. It runs Qwen3-0.6B locally on macOS using Metal.
 
 ## Modules
 
@@ -9,7 +8,7 @@ text and how vLLM schedules requests. It runs Qwen3-0.6B locally on macOS using 
 | --- | --- |
 | [Tensor library](include/compute/tensor.hpp) | CPU and Metal buffers, shapes, strides, and shared views for reshaping, slicing, and permuting tensors |
 | [Custom Metal kernels](backends/metal/kernels) | Matrix multiplication, RMSNorm, RoPE, SwiGLU, and paged attention |
-| [Qwen3 model](src/model_impls/qwen3.cpp) | BF16 SafeTensors weight loading and an FP32 forward pass |
+| [Qwen3 model](src/model_impls/qwen3.cpp) | SafeTensors weight loading and an FP32 forward pass |
 | [Paged KV cache](src/kv_cache.cpp) | GPU block allocation, per-request block tables, and shared prefix reuse |
 | [vLLM-style scheduler](src/scheduler.cpp) | Continuous batching, chunked prefill, preemption, and recomputation |
 | [Tokenizer](rust/tokenizer_bridge/src/lib.rs) | Hugging Face Tokenizers and MiniJinja chat templates through a Rust bridge |
