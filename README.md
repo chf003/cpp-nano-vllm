@@ -1,6 +1,6 @@
 # cpp-nano-vllm
 
-A simple, mostly handwritten C++20 inference engine, friendly for beginners. It runs Qwen3-0.6B locally on macOS using Metal.
+A simple, mostly handwritten C++20 inference engine, friendly to beginners. It runs Qwen3-0.6B locally on macOS using Metal.
 
 ## Modules
 
