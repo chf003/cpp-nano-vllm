@@ -1,0 +1,2 @@
+add_executable(cpp_reference cpp_reference.cpp)
+target_link_libraries(cpp_reference PRIVATE model_runner_lib)

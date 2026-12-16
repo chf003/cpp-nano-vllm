@@ -1,0 +1,22 @@
+[
+  "Hello",
+  "What is the capital of France? Answer with just the city.",
+  "Say hello.",
+  "Name a color.",
+  "What is your name?",
+  "Continue this number sequence: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62",
+  "Give the next three numbers: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62",
+  "Write the next three numbers here: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62",
+  "The night train leaves Kyoto at 21:30, stops in Osaka at 22:00, and arrives in Hiroshima at 01:15 the following morning. Based only on this timetable, answer the following question. Where does the train stop?",
+  "列车于21:30从京都出发，22:00经停大阪，次日01:15抵达广岛。请只根据这份时刻表回答问题。列车几点到达广岛？",
+  "The night train leaves Kyoto at 21:30, stops in Osaka at 22:00, and arrives in Hiroshima at 01:15 the following morning. Based only on this timetable, answer the following question. When does the train arrive in Hiroshima?",
+  "列车于21:30从京都出发，22:00经停大阪，次日01:15抵达广岛。请只根据这份时刻表回答问题。列车在哪座城市经停？",
+  "请用一句简单的话向小学生解释，为什么金属摸起来比木头更凉？",
+  "请用一句简单的话向小学生解释，为什么声音在水中比在空气中传播得更快？",
+  "请用一句简单的话向小学生解释，为什么火车在紧急刹车后还会继续向前滑行？",
+  "计算 17 × 6 − 9，只输出最终的数字。",
+  "这段 Python 代码会输出什么？只写结果。\n```python\nvalues = [2, 3, 5]\nprint(sum(x * x for x in values))\n```",
+  "从下面的 JSON 中提取 city 字段的值，只输出城市名。\n{\"city\": \"杭州\", \"id\": 42}",
+  "请原样复制下一行，保留空格、制表符和表情符号。\n你好，世界！  🌏\t🚄",
+  "Hello"
+]
