@@ -38,3 +38,6 @@ target_link_libraries(qwen3 PRIVATE model_runner_lib)
 target_compile_definitions(qwen3 PRIVATE
     METALLIB_PATH="${METALLIB_PATH}"
 )
+
+add_executable(inference_benchmark inference_benchmark.cpp)
+target_link_libraries(inference_benchmark PRIVATE model_runner_lib)

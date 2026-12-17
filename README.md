@@ -40,20 +40,34 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 Edit [examples/config_template.yaml](examples/config_template.yaml) to change the model path, server address, or engine settings.
 
+## Offline inference benchmark
+
+```bash
+cmake -S . -B build
+cmake --build build
+caffeinate -i ./build/examples/inference_benchmark
+```
+
+| Cache | Batch | Input tokens | Output tokens | Prefill (tok/s) | Decode (tok/s) | TTFT (ms) | Runs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold | 1 | 32 | 128 | 134.73 | 4.28 | 237.52 | 5 |
+| Warm | 1 | 32 | 128 | 136.69 | 4.28 | 234.10 | 5 |
+| Cold | 1 | 256 | 128 | 170.90 | 4.12 | 1497.95 | 5 |
+| Warm | 1 | 256 | 128 | 1010.42 | 4.12 | 253.36 | 5 |
+| Cold | 1 | 1024 | 128 | 131.05 | 3.63 | 7814.05 | 5 |
+| Warm | 1 | 1024 | 128 | 3225.94 | 3.63 | 317.43 | 5 |
+| Cold | 4 | 256 | 128 | 176.38 | 16.43 | 5805.61 | 5 |
+| Warm | 4 | 256 | 128 | 2184.04 | 16.43 | 468.86 | 5 |
+| Cold | 8 | 256 | 128 | 176.10 | 32.25 | 11629.84 | 5 |
+| Warm | 8 | 256 | 128 | 2388.15 | 32.13 | 857.57 | 5 |
+| Cold | 16 | 256 | 128 | 175.55 | 61.10 | 23332.17 | 5 |
+| Warm | 16 | 256 | 128 | 2480.30 | 61.18 | 1651.41 | 5 |
+
+Each row shows the median of five runs with Qwen3-0.6B on Metal (FP32, Release build).
+
+The reason why prefill throughput when Batch = 1, Input tokens = 256 is higher than when Input tokens = 32 or 1024. 
+Input tokens = 256 launches 8x blocks of input tokens = 32 case, thus higher gpu utilization accelerate the prefill. On the other hand, the chunked prefill is limited to 256 tokens per chunk, so Input tokens = 1024 case requires 4 prefill loops, each loop computes heavier attention kernel than the Input tokens = 256 case. 
+
 ## Next milestones
 
-### Numerical correctness
-
-Compare prefill and cached decode logits against Hugging Face Transformers in FP32
-using the same weights and token IDs at every step. Measure mean and maximum absolute
-error and top-1 agreement.
-
-### Benchmark matrix
-
-Benchmark the engine directly. Measure prefill and decode throughput (tokens/s)
-and time to first token (ms) with cold and warm prefix caches.
-
-| Batch size | Prompt tokens per request | Output tokens per request |
-| --- | --- | --- |
-| 1 | 32, 256, 1024 | 128 |
-| 4, 8, 16 | 256 | 128 |
+### Optimize the Metal kernels
